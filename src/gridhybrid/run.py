@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 from dataclasses import dataclass
 
 import matplotlib.pyplot as plt
 import pandas as pd
+import torch
 
-from gridhybrid import data, eda, features, hybrid, metrics, plots, train
+from gridhybrid import data, eda, features, hybrid, metrics, plots, train, tuning
 from gridhybrid.config import Config, load_config, set_seeds
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
@@ -103,47 +105,94 @@ class MLPStageResult:
     val_metrics: dict[str, float]
 
 
-def run_baseline_stage(cfg: Config, result: DataStageResult) -> MLPStageResult:
-    """Train the lab MLP (frozen after M2) and write weights, settings, loss log, predictions.
-
-    Only validation metrics are computed. Test predictions are written, not scored.
-    """
-    name = "baseline_mlp"
-    table = result.table
+def _model_inputs(cfg: Config, table: pd.DataFrame):
+    """Scaled 15-feature matrix (frozen train-only scaler), labels and split masks."""
     scaler = features.load_scaler(cfg.paths.processed_dir / "scaler.joblib")
     X = features.scale(table, scaler, cfg)
     y = table["y"].to_numpy()
     mask = {s: (table["split"] == s).to_numpy() for s in data.SPLITS}
+    return X, y, mask
 
-    m = cfg.mlp_baseline
-    res = train.train_from_config(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]],
-                                  m, seed=cfg.seed)
 
+def _save_mlp_outputs(cfg: Config, name: str, loss_file: str, res: train.TrainResult, X, y, mask,
+                      table: pd.DataFrame, mlp_cfg, extra: dict) -> MLPStageResult:
+    """Freeze weights, write loss log, settings JSON and train/val/test predictions."""
     out = cfg.paths.outputs_dir
     train.save_frozen_model(res.model, out / "models" / f"{name}.pt")
     (out / "logs").mkdir(parents=True, exist_ok=True)
-    res.history.to_csv(out / "logs" / "loss_baseline.csv", index=False)
+    res.history.to_csv(out / "logs" / loss_file, index=False)
 
     predictions = {}
     (out / "predictions").mkdir(parents=True, exist_ok=True)
     for s in data.SPLITS:
         p = train.predict_proba(res.model, X[mask[s]])
         frame = train.predictions_frame(table.loc[mask[s], "row_id"].to_numpy(), y[mask[s]], p,
-                                        m.class_threshold)
+                                        mlp_cfg.class_threshold)
         frame.to_csv(out / "predictions" / f"{s}_{name}.csv", index=False)
         predictions[s] = frame
 
     val = predictions["val"]
     val_metrics = metrics.classification_metrics(val["y_true"], val["y_pred"])
     last = res.history.iloc[-1]
-    train.write_settings_json(out / "models" / f"{name}.json", m, {
+    train.write_settings_json(out / "models" / f"{name}.json", mlp_cfg, {
         "in_dim": int(X.shape[1]), "inputs": data.feature_columns(cfg), "seed": cfg.seed,
         "epochs_run": int(last["epoch"]), "train_loss_final": float(last["train_loss"]),
         "val_loss_final": float(last["val_loss"]), "val_metrics": val_metrics,
-        "runtime_s": round(res.runtime_s, 3),
+        "runtime_s": round(res.runtime_s, 3), **extra,
     })
     return MLPStageResult(name=name, model=res.model, history=res.history,
                           predictions=predictions, val_metrics=val_metrics)
+
+
+def run_baseline_stage(cfg: Config, result: DataStageResult) -> MLPStageResult:
+    """Train the lab MLP (frozen after M2) and write weights, settings, loss log, predictions.
+
+    Only validation metrics are computed. Test predictions are written, not scored.
+    """
+    X, y, mask = _model_inputs(cfg, result.table)
+    res = train.train_from_config(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]],
+                                  cfg.mlp_baseline, seed=cfg.seed)
+    return _save_mlp_outputs(cfg, "baseline_mlp", "loss_baseline.csv", res, X, y, mask,
+                             result.table, cfg.mlp_baseline, {})
+
+
+@dataclass
+class TuningStageResult:
+    grid: tuning.GridResult
+    tuned: MLPStageResult
+    baseline_val_macro_f1: float
+
+
+def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
+    """Grid search, trial-0 check, freeze the winner, write tuned MLP outputs and logs."""
+    X, y, mask = _model_inputs(cfg, result.table)
+    grid = tuning.run_grid(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]], cfg)
+
+    # REQ-T2: trial 0 is the baseline configuration and must reproduce it exactly.
+    with open(cfg.paths.outputs_dir / "models" / "baseline_mlp.json", encoding="utf-8") as fh:
+        baseline_f1 = json.load(fh)["val_metrics"]["macro_f1"]
+    trial0 = grid.trials.iloc[0]
+    assert (trial0["width"], trial0["lr"]) == (cfg.mlp_baseline.hidden_width, cfg.mlp_baseline.learning_rate)
+    assert trial0["val_macro_f1"] == baseline_f1, "trial 0 does not reproduce the baseline val macro-F1"
+    frozen = torch.load(cfg.paths.outputs_dir / "models" / "baseline_mlp.pt", weights_only=True)
+    assert all(torch.equal(frozen[k], v) for k, v in grid.runs[0].model.state_dict().items()), \
+        "trial 0 weights differ from the frozen baseline"
+
+    logs = cfg.paths.outputs_dir / "logs"
+    (logs / "tuning").mkdir(parents=True, exist_ok=True)
+    grid.trials.to_csv(logs / "tuning_trials.csv", index=False)
+    for k, run in enumerate(grid.runs):
+        run.history.to_csv(logs / "tuning" / f"trial_{k}.csv", index=False)
+
+    sel = grid.trials.iloc[grid.selected]
+    tuned_cfg = dataclasses.replace(cfg.mlp_baseline, hidden_width=int(sel["width"]),
+                                    learning_rate=float(sel["lr"]))
+    tuned = _save_mlp_outputs(cfg, "tuned_mlp", "loss_tuned.csv", grid.runs[grid.selected], X, y, mask,
+                              result.table, tuned_cfg,
+                              {"selected_trial": int(sel["trial"]),
+                               "selection": f"max val macro-F1 rounded to {cfg.tuning.tie_round_decimals} d.p.; "
+                                            f"ties: {', '.join(cfg.tuning.tie_breaks)}"})
+    return TuningStageResult(grid=grid, tuned=tuned, baseline_val_macro_f1=baseline_f1)
 
 
 def expert_summary(pred: pd.DataFrame) -> dict:
@@ -234,7 +283,7 @@ def run_hybrid_stage(cfg: Config, mlp_name: str = "baseline_mlp",
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "all"], default="all")
+    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "all"], default="all")
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
@@ -271,6 +320,17 @@ def main(argv: list[str] | None = None) -> None:
         print("\nValidation sanity table (not the test results):\n",
               hy.sanity_val.round(4).to_string(index=False))
         print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
+    if args.stage in ("tuning", "all"):
+        tu = run_tuning_stage(cfg, result)
+        print("\nTuning trials (validation):\n", tu.grid.trials.drop(columns="runtime_s").round(4).to_string(index=False))
+        print(f"Trial 0 reproduces the baseline: val macro-F1 {tu.baseline_val_macro_f1:.4f}")
+        sel = tu.grid.trials.iloc[tu.grid.selected]
+        print(f"Selected trial {int(sel['trial'])}: width {int(sel['width'])}, lr {sel['lr']}, "
+              f"val macro-F1 {sel['val_macro_f1']:.4f}")
+        th = run_hybrid_stage(cfg, mlp_name="tuned_mlp", hybrid_name="tuned_hybrid")
+        print("\nValidation sanity table, tuned (not the test results):\n",
+              th.sanity_val.round(4).to_string(index=False))
+        print("\nTuned hybrid reasons (val):\n", th.reasons_val.to_string())
 
 
 if __name__ == "__main__":
