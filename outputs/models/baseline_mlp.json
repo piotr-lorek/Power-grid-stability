@@ -1,0 +1,51 @@
+{
+  "hidden_width": 16,
+  "activation": "relu",
+  "output": "sigmoid",
+  "loss": "bce",
+  "optimizer": "adam",
+  "learning_rate": 0.001,
+  "betas": [
+    0.9,
+    0.999
+  ],
+  "epochs": 200,
+  "batch_size": null,
+  "early_stopping": false,
+  "class_threshold": 0.5,
+  "in_dim": 15,
+  "inputs": [
+    "tau1",
+    "tau2",
+    "tau3",
+    "tau4",
+    "p2",
+    "p3",
+    "p4",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "tau_c_mean",
+    "tau_c_max",
+    "g_c_mean",
+    "g_c_max"
+  ],
+  "seed": 42,
+  "epochs_run": 200,
+  "train_loss_final": 0.3846418559551239,
+  "val_loss_final": 0.3912084102630615,
+  "val_metrics": {
+    "accuracy": 0.8315,
+    "macro_f1": 0.8133931139844142
+  },
+  "runtime_s": 0.841,
+  "library_versions": {
+    "python": "3.12.13",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scikit-learn": "1.9.1"
+  },
+  "loss_logging": "end of epoch, after the optimizer step, under no_grad"
+}
