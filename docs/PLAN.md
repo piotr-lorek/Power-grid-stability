@@ -67,13 +67,13 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** the selected configuration and its validation macro-F1 are logged, and the tuned hybrid files exist.
 
 ## M6 — Final evaluation on test  → `docs/HYBRID_AND_EVALUATION.md` §2–5
-- [ ] Assert that all five systems share identical test `row_id`s
-- [ ] Five-row results table (+ positive breakdown, false alarms), CSV and markdown
-- [ ] Supplementary validation table
-- [ ] Baseline→tuned hybrid delta and transition counts (REQ-T5)
-- [ ] Figure 1: loss curves. Figure 2: stacked outcome bars
-- [ ] Worked cases A and B (deterministic selection), plus the same rows under the tuned hybrid
-- [ ] Optional post-hoc: hybrid errors vs `stab` magnitude
+- [x] Assert that all five systems share identical test `row_id`s
+- [x] Five-row results table (+ positive breakdown, false alarms), CSV and markdown
+- [x] Supplementary validation table
+- [x] Baseline→tuned hybrid delta and transition counts (REQ-T5)
+- [x] Figure 1: loss curves. Figure 2: stacked outcome bars
+- [x] Worked cases A and B (deterministic selection), plus the same rows under the tuned hybrid
+- [x] Optional post-hoc: hybrid errors vs `stab` magnitude
 
 **Done when:** the table and figures regenerate from a single notebook run, and the numbers reconcile.
 

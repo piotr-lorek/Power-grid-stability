@@ -253,6 +253,62 @@ macro-F1 and bit-identical weights, both asserted in the stage.
   baseline artefact byte for byte. The only varying field is `runtime_s` in the
   JSON and trial logs.
 
+### D-16 — Final test evaluation; no deviations (2026-12-15, M6)
+First and only scoring of the test split. Everything was frozen before this
+(split, baseline MLP, rules and thresholds, hybrid policy, tuned MLP). Nothing
+was changed after seeing these numbers: **no deviations**. The evaluation stage
+reads prediction files only and asserts that all five systems hold the same
+2,000 test `row_id`s with the same labels.
+
+**Table 1 — test** (`outputs/tables/results_test.{csv,md}`; N = 2,000, 1,276 unstable):
+
+| System | Decided / total | Coverage | Acc. decided | Recall* | Reviews | Unstable reviewed | Unstable missed | False alarms |
+|---|---|---|---|---|---|---|---|---|
+| Baseline MLP | 2000/2000 | 100.0% | 0.829 | 0.884 | 0 | 0 | 148 | 195 |
+| Expert system | 598/2000 | 29.9% | 0.885 | 0.263 | 1402 | 886 | 55 | 14 |
+| Baseline hybrid | 1111/2000 | 55.5% | 0.915 | 0.577 | 889 | 488 | 52 | 42 |
+| Tuned MLP | 2000/2000 | 100.0% | 0.948 | 0.952 | 0 | 0 | 61 | 44 |
+| Tuned hybrid | 1746/2000 | 87.3% | 0.977 | 0.871 | 254 | 138 | 26 | 14 |
+
+Test numbers track validation closely (`results_val.md`). Every hybrid
+accuracy-on-decided is within 0.02 of its validation value, so there is no sign
+of selection overfitting.
+
+**Baseline → tuned hybrid (REQ-T5)** (`hybrid_delta_test.csv`,
+`hybrid_transitions_test.csv`, `hybrid_transition_counts_test.json`):
+- Reviews 889 → 254 (−635). Of 889 baseline reviews, 700 become correct
+  accepts and 22 become wrong accepts. 87 baseline accepts become reviews
+  (26 correct, 61 incorrect).
+- Correct → incorrect: **0**. Incorrect → correct: 15. Unstable missed
+  52 → 26, false alarms 42 → 14.
+- **Mixed part:** disagreements rise 12 → 58. The confident tuned MLP
+  contradicts the rules more often. Expert-uncertain + MLP-unsure reviews fall
+  877 → 196. Net, tuning cuts reviews and errors, but more of the remaining
+  reviews are rule-vs-MLP conflicts. These conflicts are partly the rules' own
+  errors, e.g. R2 at precision ~0.8.
+
+**Figures:** `outputs/figures/loss_curves.png` (Figure 1, no best-epoch
+marker, D-08) and `outputs/figures/outcomes_stacked.png` (Figure 2, counts,
+every bar = 2,000).
+
+**Worked cases** (`outputs/tables/worked_cases.md`, selected deterministically
+from the baseline hybrid on test):
+- **A, agreement:** row 16 (unstable). `CONSUMERS_SLOW` ∧
+  `CONSUMERS_SENSITIVE` → R1 → 1. Baseline p = 0.954 → accept, correct. The
+  tuned hybrid also accepts it.
+- **B, disagreement:** row 8896 (unstable), the largest |p − 0.5| among 12
+  disagreements. `CONSUMERS_FAST` ∧ `CONSUMERS_INSENSITIVE` → R2 → 0, while the
+  baseline MLP says p = 0.760 → 1. Review in both hybrids (tuned p ≈ 1.000).
+  Here the *rule* is wrong: `tau1` = 9.7 s (slow producer) and one consumer is
+  slow (`tau4` = 7.5 s) and sensitive (`g2` = 0.74). This is exactly the
+  "hidden by the mean" limitation of EXPERT_SYSTEM.md §6.
+
+**Post-hoc |stab|** (`posthoc_stab_test.csv`, after freezing; `stab` is never
+an input): errors sit near the stability boundary. The median |stab| of
+incorrect cases is 0.012 (baseline hybrid) and 0.004 (tuned hybrid), vs
+0.043 / 0.035 for correct ones. Reviewed cases fall in between
+(0.021 / 0.009).
+
 ## Answers to open questions
 
 ### Q1
