@@ -35,6 +35,16 @@ features:
     g_c_mean:   {agg: mean, columns: [g2, g3, g4]}
     g_c_max:    {agg: max,  columns: [g2, g3, g4]}
 
+# --- EDA (DATASET.md §EDA; training rows only) -------------------------------
+eda:
+  direction_features: [tau_c_mean, tau_c_max, g_c_mean, g_c_max, tau1, g1]
+  histogram_bins: 30
+
+# --- Plots (AGENTS.md: PNG, dpi 200) ----------------------------------------
+plots:
+  dpi: 200
+  figures_dir: outputs/figures
+
 # --- MLP: exactly the lab5 set-up (MLP_AND_TUNING.md, D-08) -----------------
 mlp:
   baseline:

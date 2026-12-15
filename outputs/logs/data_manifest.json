@@ -1,0 +1,47 @@
+{
+  "file": "Data_for_UCI_named.csv",
+  "sha256": "7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83",
+  "n_rows": 10000,
+  "columns": [
+    "tau1",
+    "tau2",
+    "tau3",
+    "tau4",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "stab",
+    "stabf"
+  ],
+  "exact_duplicates": 0,
+  "permutation_key_duplicates": 0,
+  "seed": 42,
+  "split_type": "stratified (plain)",
+  "feature_columns": [
+    "tau1",
+    "tau2",
+    "tau3",
+    "tau4",
+    "p2",
+    "p3",
+    "p4",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "tau_c_mean",
+    "tau_c_max",
+    "g_c_mean",
+    "g_c_max"
+  ],
+  "excluded_columns": [
+    "stab",
+    "stabf",
+    "p1"
+  ]
+}

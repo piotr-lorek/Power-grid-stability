@@ -47,7 +47,7 @@ Power grid stability/
 │   ├── raw/                  # Data_for_UCI_named.csv (git-ignored)
 │   └── processed/            # split indices, fitted scaler, feature table
 ├── src/gridhybrid/
-│   ├── config.py   data.py   features.py
+│   ├── config.py   data.py   features.py   eda.py   run.py
 │   ├── mlp.py      train.py  tuning.py
 │   ├── expert/     facts.py  rules.py  engine.py
 │   ├── hybrid.py   metrics.py  plots.py  trace.py

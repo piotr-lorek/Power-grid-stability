@@ -64,6 +64,18 @@ class FeaturesConfig:
 
 
 @dataclass(frozen=True)
+class EDAConfig:
+    direction_features: tuple[str, ...]
+    histogram_bins: int
+
+
+@dataclass(frozen=True)
+class PlotsConfig:
+    dpi: int
+    figures_dir: Path
+
+
+@dataclass(frozen=True)
 class MLPConfig:
     hidden_width: int
     activation: str
@@ -121,6 +133,8 @@ class Config:
     data: DataConfig
     split: SplitConfig
     features: FeaturesConfig
+    eda: EDAConfig
+    plots: PlotsConfig
     mlp_baseline: MLPConfig
     tuning: TuningConfig
     expert: ExpertConfig
@@ -167,6 +181,14 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
             DerivedFeature(name=name, agg=spec["agg"], columns=_tuple(spec["columns"]))
             for name, spec in raw["features"]["derived"].items()
         )
+    )
+    eda = EDAConfig(
+        direction_features=_tuple(raw["eda"]["direction_features"]),
+        histogram_bins=int(raw["eda"]["histogram_bins"]),
+    )
+    plots = PlotsConfig(
+        dpi=int(raw["plots"]["dpi"]),
+        figures_dir=root / raw["plots"]["figures_dir"],
     )
     m = raw["mlp"]["baseline"]
     mlp = MLPConfig(
@@ -219,6 +241,8 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
         data=data,
         split=split,
         features=features,
+        eda=eda,
+        plots=plots,
         mlp_baseline=mlp,
         tuning=tuning,
         expert=expert,
@@ -238,6 +262,9 @@ def _validate(cfg: Config) -> None:
     h = cfg.hybrid
     if not 0.0 < h.confident_low < h.mlp_class_threshold < h.confident_high < 1.0:
         raise ValueError("hybrid thresholds must satisfy 0 < low < class < high < 1")
+    unknown = set(cfg.eda.direction_features) - set(cfg.mlp_inputs)
+    if unknown:
+        raise ValueError(f"EDA features not among the inputs: {sorted(unknown)}")
     for f in cfg.features.derived:
         if f.agg not in {"mean", "max"}:
             raise ValueError(f"unknown aggregate {f.agg!r} for {f.name}")
