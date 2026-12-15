@@ -18,15 +18,15 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** `pytest -q` passes on a fresh clone and the CSV is found.
 
 ## M1 — Data pipeline and EDA  → `docs/DATA_PIPELINE.md`, `docs/DATASET.md`
-- [ ] Loader with validation asserts, SHA-256 manifest and `row_id`
-- [ ] Duplicate and permutation-key check (decide plain vs grouped split, log D-05)
-- [ ] Label `y` from `stabf`. Drop `stab`, `stabf` and `p1` from features. Leakage-guard test
-- [ ] Stratified 60/20/20 split saved to `data/processed/split.csv`. Split-count table
-- [ ] Derived features `tau_c_mean`, `tau_c_max`, `g_c_mean`, `g_c_max`
-- [ ] Train-only `StandardScaler` saved
-- [ ] EDA (train only): class balance, per-class histograms, unstable rate by tercile of each derived feature, τ×γ tercile heat map. Save figures to `outputs/figures/eda_*.png`
-- [ ] Write the direction findings (τ and γ) into `DECISIONS.md` (D-04)
-- [ ] Freeze the MLP input list (15 features, or as amended, logged)
+- [x] Loader with validation asserts, SHA-256 manifest and `row_id`
+- [x] Duplicate and permutation-key check (decide plain vs grouped split, log D-05)
+- [x] Label `y` from `stabf`. Drop `stab`, `stabf` and `p1` from features. Leakage-guard test
+- [x] Stratified 60/20/20 split saved to `data/processed/split.csv`. Split-count table
+- [x] Derived features `tau_c_mean`, `tau_c_max`, `g_c_mean`, `g_c_max`
+- [x] Train-only `StandardScaler` saved
+- [x] EDA (train only): class balance, per-class histograms, unstable rate by tercile of each derived feature, τ×γ tercile heat map. Save figures to `outputs/figures/eda_*.png`
+- [x] Write the direction findings (τ and γ) into `DECISIONS.md` (D-04)
+- [x] Freeze the MLP input list (15 features, or as amended, logged)
 
 **Done when:** split counts are printed, the tests in `test_data.py` pass, and the EDA shows the τ/γ directions.
 

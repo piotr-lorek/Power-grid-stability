@@ -31,14 +31,46 @@ inputs (15 features total) and used for facts. Reason: the brief says to
 "derive … for both systems" and to "keep the same physical inputs available to
 both". The cost is negligible, and the MLP could learn them anyway.
 
-### D-04 — Mean vs max aggregate and effect directions (pending, M1)
-_To be filled from EDA:_ the unstable rate by tercile for `tau_c_mean`,
-`tau_c_max`, `g_c_mean` and `g_c_max`, the chosen aggregate, and whether γ
-increases or decreases instability.
+### D-04 — Mean aggregate; instability rises with τ and with γ (2026-12-15, M1)
+Training rows only (n = 6,000, base unstable rate 63.8 %). Terciles use
+LOW ≤ q₁/₃, HIGH ≥ q₂/₃ (D-07). Source: `outputs/tables/eda_direction_train.csv`,
+`outputs/figures/eda_tercile_rates.png`.
 
-### D-05 — Split type (pending, M1)
-_To be filled:_ the result of the permutation-key uniqueness check. Plain
-stratified split if unique, grouped split otherwise.
+| Feature | q₁/₃ | q₂/₃ | Unstable rate low / mid / high | High − low | Direction |
+|---|---|---|---|---|---|
+| `tau_c_mean` | 4.520 s | 5.985 s | 40.2 % / 65.7 % / 85.5 % | **+45.3 pp** | increasing |
+| `tau_c_max` | 7.033 s | 8.797 s | 52.7 % / 68.8 % / 70.0 % | +17.3 pp | increasing (flat at top) |
+| `g_c_mean` | 0.4525 s⁻¹ | 0.5969 s⁻¹ | 41.0 % / 67.8 % / 82.7 % | **+41.8 pp** | increasing |
+| `g_c_max` | 0.7109 s⁻¹ | 0.8806 s⁻¹ | 43.4 % / 70.0 % / 78.1 % | +34.8 pp | increasing |
+| `tau1` | 3.680 s | 6.849 s | 45.9 % / 72.9 % / 72.7 % | +26.9 pp | non-monotone (mid ≈ high) |
+| `g1` | 0.3617 s⁻¹ | 0.6774 s⁻¹ | 52.8 % / 64.1 % / 74.6 % | +21.8 pp | increasing |
+
+- **Choice: mean** for both τ and γ. It has the larger, monotone gap for both
+  (45.3 vs 17.3 pp for τ, 41.8 vs 34.8 pp for γ), so the same aggregate type is
+  used for both, as `EXPERT_SYSTEM.md` asks. Facts use `tau_c_mean` and
+  `g_c_mean`.
+- **Directions:** instability rises with consumer reaction time τ *and* with
+  consumer price elasticity γ. The hypothesis "slow + sensitive → unstable"
+  holds on training data; no rule needs flipping.
+- **Interaction** (`eda_heatmap_mean.png`, unstable rate, τ tercile × γ
+  tercile): high τ ∧ high γ = 98.1 % (n = 678), low τ ∧ low γ = 20.6 %
+  (n = 685), i.e. 79.4 % stable. This supports R1 (class 1) strongly. R2 (class
+  0) lands just under the 0.80 precision bar on these bands, so M3 may need the
+  documented 0.70 fallback. That is for M3 to decide on its own support table.
+- **Producer:** `tau1` is non-monotone (mid ≈ high), so `PRODUCER_SLOW` adds
+  nothing over the middle band; `PRODUCER_FAST` (low `tau1`) is the only
+  producer fact with a clear signal (45.9 % unstable vs 63.8 % base).
+
+### D-05 — Plain stratified split (2026-12-15, M1)
+The file has 0 exact duplicate rows and 0 duplicates of the
+permutation-invariant key (producer `tau1, g1` + sorted consumer
+`(tau, p, g)` triples), so it is the original, non-augmented table (REQ-P5).
+The split is a plain stratified 60/20/20 (two seeded `train_test_split` calls,
+seed 42): train 6,000 (3,828 unstable), val 2,000 (1,276), test 2,000 (1,276),
+63.8 % unstable in every split. `data/processed/split.csv` is frozen;
+`save_split` refuses to overwrite it with a different split. The grouped-split
+branch is not implemented: the pipeline raises an error if key duplicates ever
+appear.
 
 ### D-06 — No class re-weighting (2026-12-14, setup)
 The positive class is the majority, and selection uses macro-F1, so there is
@@ -77,6 +109,14 @@ Downloaded from
 10,000 data rows + header). SHA-256 of the CSV:
 `7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83`. M1 records
 it in `outputs/logs/data_manifest.json` and asserts the full validation list.
+
+### D-11 — MLP input list frozen at 15 features (2026-12-15, M1)
+The 11 raw inputs `tau1–tau4, p2–p4, g1–g4` plus `tau_c_mean, tau_c_max,
+g_c_mean, g_c_max`, in that column order (`config.mlp_inputs`). No optional
+features (`p_c_max_abs`, `max_i(tau_i·g_i)`) were added. The histograms show
+`p2–p4` carry almost no marginal signal, but they stay because the brief lists
+them as inputs (REQ-P3). The scaler (`data/processed/scaler.joblib`) is fitted
+on the 6,000 training rows only.
 
 ## Answers to open questions
 
