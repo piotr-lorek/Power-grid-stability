@@ -59,6 +59,10 @@ mlp:
     batch_size: null                # null = full batch (one step per epoch), as in the lab
     early_stopping: false           # lab has none
     class_threshold: 0.50           # predict 1 if p >= 0.50
+  # Freeze guard (D-19): a retrain matches the frozen weights if every weight is
+  # within this absolute tolerance. Other CPUs differ by float32 rounding noise
+  # (~1e-7 baseline, ~1e-6 tuned); a different seed differs by ~1e-1.
+  freeze_atol: 1.0e-4
 
 # --- Tuning (MLP_AND_TUNING.md §Tuning) -------------------------------------
 # Full-batch lab training has no batch size, so the grid is width x lr

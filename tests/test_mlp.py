@@ -86,15 +86,51 @@ def test_predictions_frame_contract():
     assert f["y_pred"].tolist() == [1, 1]
 
 
+ATOL = 1e-4
+
+
 def test_save_frozen_model_refuses_different_weights(tmp_path):
     path = tmp_path / "m.pt"
     torch.manual_seed(0)
     a = MLP(15, 16)
-    save_frozen_model(a, path)
-    save_frozen_model(a, path)           # identical: no-op
+    save_frozen_model(a, path, ATOL)
+    save_frozen_model(a, path, ATOL)     # identical: no-op
     torch.manual_seed(1)
     with pytest.raises(RuntimeError):
-        save_frozen_model(MLP(15, 16), path)
+        save_frozen_model(MLP(15, 16), path, ATOL)   # another seed: a real change
+
+
+def _shifted_copy(model: MLP, delta: float) -> MLP:
+    other = MLP(15, 16)
+    other.load_state_dict({k: v + delta for k, v in model.state_dict().items()})
+    return other
+
+
+def test_save_frozen_model_accepts_rounding_noise_and_keeps_frozen_weights(tmp_path):
+    """D-19: a retrain on another CPU differs by ~1e-7; the frozen weights must win."""
+    path = tmp_path / "m.pt"
+    torch.manual_seed(0)
+    a = MLP(15, 16)
+    save_frozen_model(a, path, ATOL)
+    noisy = _shifted_copy(a, 1e-6)
+    save_frozen_model(noisy, path, ATOL)
+    frozen = torch.load(path, weights_only=True)
+    assert all(torch.equal(noisy.state_dict()[k], frozen[k]) for k in frozen)
+
+
+def test_save_frozen_model_refuses_shift_just_above_tolerance(tmp_path):
+    path = tmp_path / "m.pt"
+    torch.manual_seed(0)
+    a = MLP(15, 16)
+    save_frozen_model(a, path, ATOL)
+    with pytest.raises(RuntimeError):
+        save_frozen_model(_shifted_copy(a, 2 * ATOL), path, ATOL)
+    frozen = torch.load(path, weights_only=True)    # the file is never overwritten
+    assert all(torch.equal(a.state_dict()[k], frozen[k]) for k in frozen)
+
+
+def test_freeze_tolerance_is_configured(cfg):
+    assert 0 < cfg.mlp_freeze_atol <= 1e-3
 
 
 def test_classification_metrics_hand_example():

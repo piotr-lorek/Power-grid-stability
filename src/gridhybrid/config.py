@@ -155,6 +155,7 @@ class Config:
     eda: EDAConfig
     plots: PlotsConfig
     mlp_baseline: MLPConfig
+    mlp_freeze_atol: float
     tuning: TuningConfig
     expert: ExpertConfig
     hybrid: HybridConfig
@@ -267,6 +268,7 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
         eda=eda,
         plots=plots,
         mlp_baseline=mlp,
+        mlp_freeze_atol=float(raw["mlp"]["freeze_atol"]),
         tuning=tuning,
         expert=expert,
         hybrid=hybrid,

@@ -118,7 +118,7 @@ def _save_mlp_outputs(cfg: Config, name: str, loss_file: str, res: train.TrainRe
                       table: pd.DataFrame, mlp_cfg, extra: dict) -> MLPStageResult:
     """Freeze weights, write loss log, settings JSON and train/val/test predictions."""
     out = cfg.paths.outputs_dir
-    train.save_frozen_model(res.model, out / "models" / f"{name}.pt")
+    train.save_frozen_model(res.model, out / "models" / f"{name}.pt", cfg.mlp_freeze_atol)
     (out / "logs").mkdir(parents=True, exist_ok=True)
     res.history.to_csv(out / "logs" / loss_file, index=False)
 
@@ -168,14 +168,14 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     X, y, mask = _model_inputs(cfg, result.table)
     grid = tuning.run_grid(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]], cfg)
 
-    # REQ-T2: trial 0 is the baseline configuration and must reproduce it exactly.
+    # REQ-T2: trial 0 is the baseline configuration and must reproduce it (val macro-F1 exactly, weights within freeze_atol, D-19).
     with open(cfg.paths.outputs_dir / "models" / "baseline_mlp.json", encoding="utf-8") as fh:
         baseline_f1 = json.load(fh)["val_metrics"]["macro_f1"]
     trial0 = grid.trials.iloc[0]
     assert (trial0["width"], trial0["lr"]) == (cfg.mlp_baseline.hidden_width, cfg.mlp_baseline.learning_rate)
     assert trial0["val_macro_f1"] == baseline_f1, "trial 0 does not reproduce the baseline val macro-F1"
     frozen = torch.load(cfg.paths.outputs_dir / "models" / "baseline_mlp.pt", weights_only=True)
-    assert all(torch.equal(frozen[k], v) for k, v in grid.runs[0].model.state_dict().items()), \
+    assert train.weights_match(frozen, grid.runs[0].model.state_dict(), cfg.mlp_freeze_atol), \
         "trial 0 weights differ from the frozen baseline"
 
     logs = cfg.paths.outputs_dir / "logs"

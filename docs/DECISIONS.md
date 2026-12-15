@@ -363,6 +363,42 @@ file or test-set number changed, so this is **not a deviation**.
   abstention. A new assert in `_check_claims` guards the ordering
   expert < hybrid < MLP of decided cases.
 
+### D-19 — Weight freeze guard tolerates cross-machine float noise (2026-12-15, M7)
+**Problem.** On a second machine (same Python, torch 2.15.0, numpy, pandas,
+scikit-learn; same split, scaler and data SHA-256) the notebook stopped at
+M2: `baseline_mlp.pt is frozen and differs from the retrained weights`.
+`save_frozen_model` demanded bit-identical weights (`torch.equal`), and a
+different CPU's float32 kernels round differently. Measured on that machine:
+max |Δweight| = 8.9e-8 (baseline) and 1.3e-6 (tuned), max |Δp| = 1.2e-7 and
+8.9e-7. Final losses were identical to every logged digit. The thread count
+(1, 2, 4, 8) did not change this. A different seed moves weights by ~1e-1.
+A grader re-running the notebook would almost certainly hit the same error.
+
+**Change.** The guard now accepts a retrain if every weight is within
+`mlp.freeze_atol` = 1e-4 (absolute, `rtol` = 0; in `configs/default.yaml`).
+That is about 100× the noise seen and about 1000× smaller than a real change.
+On a match, the frozen weights are loaded back into the model, so every
+prediction is computed from exactly the frozen weights. The REQ-T2 trial-0
+weight check uses the same tolerance. Trial 0 must still reproduce the
+baseline's val macro-F1 exactly. Anything beyond tolerance still raises.
+Tests: noise is accepted and the frozen weights win, a 2×atol shift is
+refused, and a different seed is refused.
+
+**Verified on the second machine.** The full notebook ran. In all 15
+prediction files no `y_pred`, `action`, `final_label`, `reason` or fired-rule
+value changed. Only `p_unstable` moved, by at most 7.7e-7, because inference
+with the same weights also rounds differently on another CPU. The closest
+`p` to any hybrid threshold (0.20 / 0.50 / 0.80) is 7.7e-6, about 10× that
+noise, so no decision can flip. Every results table, the stacked-outcome
+figure and every report number came out unchanged. Loss logs, the loss-curve
+PNG, runtimes and the recorded Python patch version (3.12.15 vs 3.12.13)
+differed only by noise; the committed originals were kept.
+
+**Scope.** No frozen artefact, rule, threshold or test-set number changed,
+so this is **not a deviation**. On a machine that is not the original, the
+regenerated `p_unstable` values and per-epoch loss logs can differ in the
+last float digits. They are not frozen results.
+
 ## Answers to open questions
 
 ### Q1

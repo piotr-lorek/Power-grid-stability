@@ -30,13 +30,12 @@ powers `p1–p4` and price-elasticity coefficients `g1–g4`. See
 
 ## Repository layout
 
-The project lives in the folder `Power grid stability/` (note the spaces: quote
-the path in shell commands), inside the course repository
+The project lives in the folder `Power-grid-stability/`, inside the course repository
 `intro-to-ai/src/intro_to_ai/`. It is self-contained: the library is the
 `gridhybrid` package under its own `src/`, not part of `intro_to_ai`.
 
 ```
-Power grid stability/
+Power-grid-stability/
 ├── AGENTS.md                 # rules for the coding agent (read first)
 ├── CLAUDE.md                 # imports AGENTS.md for Claude Code
 ├── README.md
@@ -71,7 +70,7 @@ Python 3.12. The project uses the course repository's shared virtual
 environment (`intro-to-ai/.venv`, managed by `uv`).
 
 ```bash
-cd "intro-to-ai/src/intro_to_ai/Power grid stability"
+cd intro-to-ai/src/intro_to_ai/Power-grid-stability
 source ../../../.venv/bin/activate
 uv pip install -r requirements.txt     # or: pip install -r requirements.txt
 # download the zip from UCI (dataset 471) and put the CSV here:

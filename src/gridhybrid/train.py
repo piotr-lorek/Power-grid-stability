@@ -88,15 +88,25 @@ def predict_label(p: np.ndarray, threshold: float) -> np.ndarray:
 
 # --- Persistence with a freeze guard -----------------------------------------
 
-def save_frozen_model(model: MLP, path: str | Path) -> None:
-    """Save weights once. If a file exists, the new weights must be identical."""
+def weights_match(a: dict[str, torch.Tensor], b: dict[str, torch.Tensor], atol: float) -> bool:
+    """True if both state dicts have the same keys and shapes and every weight is within ``atol``."""
+    return a.keys() == b.keys() and all(
+        a[k].shape == b[k].shape and torch.allclose(a[k], b[k], rtol=0.0, atol=atol) for k in a)
+
+
+def save_frozen_model(model: MLP, path: str | Path, atol: float) -> None:
+    """Save weights once. If a file exists, the retrained weights must match it within ``atol``.
+
+    A match on another machine differs only by float32 rounding noise (D-19). The frozen
+    weights are then loaded into ``model``, so every later prediction uses exactly them.
+    """
     path = Path(path)
     state = model.state_dict()
     if path.exists():
         saved = torch.load(path, weights_only=True)
-        same = saved.keys() == state.keys() and all(torch.equal(saved[k], state[k]) for k in state)
-        if not same:
+        if not weights_match(saved, state, atol):
             raise RuntimeError(f"{path} is frozen and differs from the retrained weights")
+        model.load_state_dict(saved)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(state, path)
