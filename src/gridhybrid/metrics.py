@@ -1,5 +1,5 @@
 """Metrics: accuracy / macro-F1 for model selection, and the coverage-aware
-system metrics of HYBRID_AND_EVALUATION.md §2 for MLP, expert and hybrids.
+system metrics (coverage, accuracy on decided cases, recall*) for MLP, expert and hybrids.
 """
 
 from __future__ import annotations

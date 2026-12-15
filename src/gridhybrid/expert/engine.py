@@ -27,7 +27,7 @@ class Inference:
 
 
 def resolve(fired: list[tuple[str, int]]) -> Inference:
-    """Conflict resolution table of EXPERT_SYSTEM.md §3."""
+    """Conflict resolution: one class supported -> it; no rule or both classes -> uncertain."""
     fired_sorted = tuple(sorted(fired))
     classes = {c for _, c in fired_sorted}
     if not classes:

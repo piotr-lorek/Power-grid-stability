@@ -1,4 +1,4 @@
-"""Named facts from training-tercile thresholds, in original units (REQ-E1, D-07).
+"""Named facts from training-tercile thresholds, in original units (REQ-E1).
 
 LOW  : value <= q_low   (q at cfg.expert.quantile_low,  fitted on train)
 HIGH : value >= q_high  (q at cfg.expert.quantile_high, fitted on train)

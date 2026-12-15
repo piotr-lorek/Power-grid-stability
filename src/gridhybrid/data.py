@@ -1,6 +1,7 @@
 """Load, validate, label and split the UCI grid-stability table (M1).
 
-Spec: docs/DATA_PIPELINE.md §1-3, docs/DATASET.md §Leakage.
+The label comes from `stabf`; `stab` (whose sign is the label) and `p1`
+(fully determined by p2+p3+p4) never reach a model or rule.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ def sha256_file(path: str | Path) -> str:
 
 
 def validate_raw(df: pd.DataFrame, cfg: Config) -> None:
-    """Assert the checks of DATA_PIPELINE.md §1. Raises AssertionError on failure."""
+    """Assert columns, no NaNs, known labels, stab/stabf agreement and energy balance."""
     d = cfg.data
     missing = set(d.expected_columns) - set(df.columns)
     assert not missing, f"missing columns: {sorted(missing)}"
@@ -80,7 +81,7 @@ def duplicate_counts(df: pd.DataFrame, cfg: Config) -> dict[str, int]:
 # --- 2. Label and inputs ------------------------------------------------------
 
 def make_label(df: pd.DataFrame, cfg: Config) -> pd.Series:
-    """y = 1 iff stabf == "unstable" (D-01)."""
+    """y = 1 iff stabf == "unstable" (the positive class is unstable)."""
     return (df[cfg.data.label_source] == cfg.data.positive_label).astype(int).rename("y")
 
 

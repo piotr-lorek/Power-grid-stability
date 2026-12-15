@@ -32,7 +32,7 @@ def run_data_stage(cfg: Config) -> DataStageResult:
     dups = data.duplicate_counts(raw, cfg)
     if dups["permutation_key_duplicates"] > 0:
         raise RuntimeError(f"{dups['permutation_key_duplicates']} consumer-permutation duplicates: "
-                           "a grouped split is required (D-05) and is not implemented")
+                           "a grouped split is required and is not implemented")
 
     labels = pd.DataFrame({"row_id": raw["row_id"], "y": data.make_label(raw, cfg)})
     split_df = data.make_split(labels["row_id"], labels["y"], cfg)
@@ -168,7 +168,7 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     X, y, mask = _model_inputs(cfg, result.table)
     grid = tuning.run_grid(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]], cfg)
 
-    # REQ-T2: trial 0 is the baseline configuration and must reproduce it (val macro-F1 exactly, weights within freeze_atol, D-19).
+    # REQ-T2: trial 0 is the baseline configuration and must reproduce it (val macro-F1 exactly, weights within freeze_atol).
     with open(cfg.paths.outputs_dir / "models" / "baseline_mlp.json", encoding="utf-8") as fh:
         baseline_f1 = json.load(fh)["val_metrics"]["macro_f1"]
     trial0 = grid.trials.iloc[0]

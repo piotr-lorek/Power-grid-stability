@@ -1,4 +1,4 @@
-"""Course hybrid decision policy (fixed, never tuned): HYBRID_AND_EVALUATION.md §1.
+"""Course hybrid decision policy (fixed, never tuned).
 
 | Expert         | MLP                        | Action | final_label | reason                          |
 |----------------|----------------------------|--------|-------------|---------------------------------|

@@ -420,6 +420,24 @@ the class overlap reads as a light neutral instead of a muddy mix; the outlines
 carry the classes. The notebook was re-executed with `CUDA_VISIBLE_DEVICES=`
 so an unrelated PyTorch GPU warning (with a local path) is not saved in it.
 
+### D-21 — Slim submission zip without README.md and DECISIONS.md (2026-12-15, M7)
+The submitted zip holds `report.pdf`, the executed notebook, `src/`, `configs/`,
+`requirements.txt`, `data/processed/`, `outputs/models/` and `outputs/figures/`.
+`README.md`, `docs/` (this file included), `tests/` and the agent files stay in
+the repository only. So that nothing in the zip points to a missing file:
+- the report's §3.4 and appendix and the notebook's intro cell no longer cite
+  `README.md` or this log, and the run steps and dataset URL are given in place;
+- code, config and `requirements.txt` comments no longer cite decision IDs or
+  spec files, and state the reason directly instead.
+
+Report §3.4 now also says trial 0's weights match the frozen baseline "up to
+float32 rounding", in line with D-19. Prose only: no number changed.
+
+The `REQ-xx` IDs are defined in `PROJECT_BRIEF.md`, which is not in the zip, so
+the report's requirement map now has a middle column that paraphrases each
+requirement of the course brief. A test checks that every entry has a
+description and contains no character that would break the table.
+
 ## Answers to open questions
 
 ### Q1

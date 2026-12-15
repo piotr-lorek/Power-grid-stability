@@ -67,7 +67,7 @@ def train_from_config(X_train, y_train, X_val, y_val, mlp_cfg: MLPConfig, seed: 
                       hidden: int | None = None, lr: float | None = None) -> TrainResult:
     """Train with the lab settings from config; ``hidden``/``lr`` override for tuning."""
     if mlp_cfg.batch_size is not None or mlp_cfg.early_stopping:
-        raise ValueError("only the lab set-up (full batch, no early stopping) is supported (D-08)")
+        raise ValueError("only the lab set-up (full batch, no early stopping) is supported")
     return train_mlp(X_train, y_train, X_val, y_val,
                      hidden=mlp_cfg.hidden_width if hidden is None else hidden,
                      lr=mlp_cfg.learning_rate if lr is None else lr,
@@ -97,7 +97,7 @@ def weights_match(a: dict[str, torch.Tensor], b: dict[str, torch.Tensor], atol: 
 def save_frozen_model(model: MLP, path: str | Path, atol: float) -> None:
     """Save weights once. If a file exists, the retrained weights must match it within ``atol``.
 
-    A match on another machine differs only by float32 rounding noise (D-19). The frozen
+    A match on another machine differs only by float32 rounding noise. The frozen
     weights are then loaded into ``model``, so every later prediction uses exactly them.
     """
     path = Path(path)

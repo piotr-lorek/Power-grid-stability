@@ -1,6 +1,6 @@
 """Production rules as data, training support table and acceptance (REQ-E2, M3).
 
-Acceptance (EXPERT_SYSTEM.md §2, computed on train only, then frozen):
+Acceptance (computed on train only, then frozen):
 keep a rule if precision >= min_precision and support >= min_support_frac of
 train. If no class-0 rule passes, accept the best class-0 rule with
 precision >= class0_fallback_min_precision (and enough support), and log it.

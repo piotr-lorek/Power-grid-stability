@@ -151,7 +151,7 @@ OUTCOME_COLORS = {"correct": PETROL, "incorrect": TERRACOTTA, "review": STONE}
 def plot_loss_curves(histories: dict[str, pd.DataFrame], cfg: Config) -> plt.Figure:
     """Figure 1: train and validation BCE by epoch, one panel per model (shared y-axis).
 
-    No best-epoch marker: the lab set-up has no early stopping (D-08).
+    No best-epoch marker: the lab set-up has no early stopping.
     """
     fig, axes = plt.subplots(1, len(histories), figsize=(5.2 * len(histories), 3.6), sharey=True)
     for ax, (title, h) in zip(np.atleast_1d(axes), histories.items()):
