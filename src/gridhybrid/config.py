@@ -113,10 +113,29 @@ class RuleAcceptanceConfig:
 
 
 @dataclass(frozen=True)
+class FactSpec:
+    name: str
+    feature: str
+    band: str        # "low" (<= q_low) or "high" (>= q_high)
+    unit: str
+    reading: str
+
+
+@dataclass(frozen=True)
+class RuleSpec:
+    id: str
+    conditions: tuple[str, ...]
+    conclusion: int
+    description: str
+
+
+@dataclass(frozen=True)
 class ExpertConfig:
     quantile_low: float
     quantile_high: float
     rule_acceptance: RuleAcceptanceConfig
+    facts: tuple[FactSpec, ...]
+    candidate_rules: tuple[RuleSpec, ...]
 
 
 @dataclass(frozen=True)
@@ -228,6 +247,10 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
             min_rules_per_class=int(ra["min_rules_per_class"]),
             max_rules=int(ra["max_rules"]),
         ),
+        facts=tuple(FactSpec(name=n, feature=f["feature"], band=f["band"], unit=f["unit"],
+                             reading=f["reading"]) for n, f in e["facts"].items()),
+        candidate_rules=tuple(RuleSpec(id=r["id"], conditions=_tuple(r["if"]), conclusion=int(r["then"]),
+                                       description=r["description"]) for r in e["candidate_rules"]),
     )
     h = raw["hybrid"]
     hybrid = HybridConfig(
@@ -265,6 +288,16 @@ def _validate(cfg: Config) -> None:
     unknown = set(cfg.eda.direction_features) - set(cfg.mlp_inputs)
     if unknown:
         raise ValueError(f"EDA features not among the inputs: {sorted(unknown)}")
+    fact_names = {f.name for f in cfg.expert.facts}
+    for f in cfg.expert.facts:
+        if f.band not in {"low", "high"} or f.feature not in cfg.mlp_inputs:
+            raise ValueError(f"bad fact spec {f}")
+    ids = [r.id for r in cfg.expert.candidate_rules]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate rule ids")
+    for r in cfg.expert.candidate_rules:
+        if r.conclusion not in (0, 1) or not set(r.conditions) <= fact_names:
+            raise ValueError(f"bad rule spec {r}")
     for f in cfg.features.derived:
         if f.agg not in {"mean", "max"}:
             raise ValueError(f"unknown aggregate {f.agg!r} for {f.name}")

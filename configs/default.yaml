@@ -84,6 +84,21 @@ expert:
     class0_fallback_min_precision: 0.70
     min_rules_per_class: 1
     max_rules: 5
+  # Facts: band "high" = value >= q_high, "low" = value <= q_low (train terciles).
+  # Aggregate = mean for tau and gamma (D-04).
+  facts:
+    CONSUMERS_SLOW:        {feature: tau_c_mean, band: high, unit: s,      reading: consumers react late}
+    CONSUMERS_FAST:        {feature: tau_c_mean, band: low,  unit: s,      reading: consumers react quickly}
+    CONSUMERS_SENSITIVE:   {feature: g_c_mean,   band: high, unit: "s^-1", reading: strong price response}
+    CONSUMERS_INSENSITIVE: {feature: g_c_mean,   band: low,  unit: "s^-1", reading: weak price response}
+    PRODUCER_SLOW:         {feature: tau1,       band: high, unit: s,      reading: producer reacts late}
+    PRODUCER_FAST:         {feature: tau1,       band: low,  unit: s,      reading: producer reacts quickly}
+  # Candidates (EXPERT_SYSTEM.md §2). Accepted ones are frozen to outputs/models/rules.json.
+  candidate_rules:
+    - {id: R1, if: [CONSUMERS_SLOW, CONSUMERS_SENSITIVE],   then: 1, description: "delayed, strong feedback -> unstable"}
+    - {id: R2, if: [CONSUMERS_FAST, CONSUMERS_INSENSITIVE], then: 0, description: "quick, gentle feedback -> stable"}
+    - {id: R3, if: [CONSUMERS_FAST, PRODUCER_FAST],         then: 0, description: "fast consumers and fast producer -> stable"}
+    - {id: R4, if: [CONSUMERS_SLOW, PRODUCER_SLOW],         then: 1, description: "slow consumers and slow producer -> unstable"}
 
 # --- Hybrid policy: fixed by the course, never tuned -------------------------
 hybrid:

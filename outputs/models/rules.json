@@ -1,0 +1,29 @@
+[
+  {
+    "id": "R1",
+    "conditions": [
+      "CONSUMERS_SLOW",
+      "CONSUMERS_SENSITIVE"
+    ],
+    "conclusion": 1,
+    "description": "delayed, strong feedback -> unstable"
+  },
+  {
+    "id": "R2",
+    "conditions": [
+      "CONSUMERS_FAST",
+      "CONSUMERS_INSENSITIVE"
+    ],
+    "conclusion": 0,
+    "description": "quick, gentle feedback -> stable"
+  },
+  {
+    "id": "R4",
+    "conditions": [
+      "CONSUMERS_SLOW",
+      "PRODUCER_SLOW"
+    ],
+    "conclusion": 1,
+    "description": "slow consumers and slow producer -> unstable"
+  }
+]

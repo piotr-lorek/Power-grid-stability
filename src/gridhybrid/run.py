@@ -11,6 +11,9 @@ import pandas as pd
 
 from gridhybrid import data, eda, features, metrics, plots, train
 from gridhybrid.config import Config, load_config, set_seeds
+from gridhybrid.expert import facts as expert_facts
+from gridhybrid.expert import rules as expert_rules
+from gridhybrid.expert.engine import UNCERTAIN, ExpertSystem
 
 
 @dataclass
@@ -143,9 +146,59 @@ def run_baseline_stage(cfg: Config, result: DataStageResult) -> MLPStageResult:
                           predictions=predictions, val_metrics=val_metrics)
 
 
+def expert_summary(pred: pd.DataFrame) -> dict:
+    """Coverage and accuracy on decided cases of an expert prediction frame."""
+    decided = pred[pred["y_pred"] != UNCERTAIN]
+    n = len(pred)
+    acc = float((decided["y_pred"].astype(int) == decided["y_true"]).mean()) if len(decided) else "undefined"
+    return {"n": n, "decided": len(decided), "coverage": len(decided) / n, "accuracy_decided": acc,
+            **{f"conflict_{k}": int((pred["conflict"] == k).sum()) for k in ("none", "no_rule", "both_classes")}}
+
+
+@dataclass
+class ExpertStageResult:
+    system: ExpertSystem
+    support_train: pd.DataFrame
+    support_val: pd.DataFrame
+    predictions: dict[str, pd.DataFrame]
+    summaries: dict[str, dict]       # train and val only; test is not scored before M6
+
+
+def run_expert_stage(cfg: Config, result: DataStageResult) -> ExpertStageResult:
+    """Fit thresholds and select rules on train, freeze both, predict every split."""
+    table = result.table
+    train = table[table["split"] == "train"]
+    val = table[table["split"] == "val"]
+
+    thresholds = expert_facts.fit_thresholds(train, cfg)
+    expert_facts.save_thresholds(thresholds, cfg.paths.processed_dir / "fact_thresholds.json")
+
+    candidates = expert_rules.candidate_rules(cfg)
+    support_train = expert_rules.support_table(expert_facts.extract_facts(train, thresholds, cfg),
+                                               train["y"], candidates)
+    accepted, support_train = expert_rules.select_rules(support_train, candidates, cfg)
+    support_val = expert_rules.support_table(expert_facts.extract_facts(val, thresholds, cfg),
+                                             val["y"], candidates)
+
+    out = cfg.paths.outputs_dir
+    expert_rules.save_rules(accepted, out / "models" / "rules.json")
+    support_train.to_csv(out / "tables" / "rule_support_train.csv", index=False)
+    support_val.to_csv(out / "tables" / "rule_support_val.csv", index=False)
+    (out / "tables" / "rules.md").write_text(expert_rules.rules_to_markdown(accepted, cfg), encoding="utf-8")
+
+    system = ExpertSystem(thresholds, accepted, cfg)
+    predictions = {}
+    for s in data.SPLITS:
+        pred = system.predict(table[table["split"] == s])
+        pred.to_csv(out / "predictions" / f"{s}_expert.csv", index=False)
+        predictions[s] = pred
+    summaries = {s: expert_summary(predictions[s]) for s in ("train", "val")}
+    return ExpertStageResult(system, support_train, support_val, predictions, summaries)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["data", "eda", "baseline", "all"], default="all")
+    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "all"], default="all")
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
@@ -168,6 +221,15 @@ def main(argv: list[str] | None = None) -> None:
         print(f"\nBaseline MLP: {int(last['epoch'])} epochs, final train BCE {last['train_loss']:.4f}, "
               f"val BCE {last['val_loss']:.4f}")
         print("Validation metrics:", {k: round(v, 4) for k, v in mlp_result.val_metrics.items()})
+    if args.stage in ("expert", "all"):
+        ex = run_expert_stage(cfg, result)
+        cols = ["rule", "if", "then", "support", "support_pct", "precision", "lift", "decision"]
+        print("\nRule support (train):\n", ex.support_train[cols].round(4).to_string(index=False))
+        print("\nRule support (val, transparency only):\n",
+              ex.support_val[cols[:-1]].round(4).to_string(index=False))
+        print("\nFrozen rule base:\n" + expert_rules.rules_to_markdown(ex.system.rules, cfg))
+        for s, summ in ex.summaries.items():
+            print(f"Expert {s}:", {k: round(v, 4) if isinstance(v, float) else v for k, v in summ.items()})
 
 
 if __name__ == "__main__":
