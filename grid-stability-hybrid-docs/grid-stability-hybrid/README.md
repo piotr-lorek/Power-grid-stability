@@ -1,0 +1,88 @@
+# Grid stability: MLP + expert system hybrid
+
+Individual project **11 of 15** for *Introduction to Artificial Intelligence*
+(AGH Kraków, Faculty of Physics & Applied Computer Science, Rohit Salgotra).
+
+We predict whether a simulated four-node smart grid running Decentral Smart
+Grid Control (DSGC) is **linearly unstable** (class 1) or stable (class 0). Then
+we compare four AI approaches on the same held-out cases:
+
+1. **Baseline MLP**: the lab multilayer perceptron, returning P(unstable).
+2. **Expert system**: IF-THEN production rules over named physical facts,
+   returning `0`, `1` or `uncertain`, with the IDs of the rules that fired.
+3. **Hybrid**: MLP + rules combined with the fixed lab decision policy
+   (accept / send to review).
+4. **Tuning**: grid search over the MLP on validation data, then the tuned MLP
+   alone and inside the *same* hybrid.
+
+**Research question:** What changes in coverage, accuracy on decided cases,
+recall of unstable grids and number of reviews when we combine a learned model
+with physically motivated rules? Does tuning the MLP change how often the
+hybrid needs a human?
+
+## Dataset
+
+UCI *Electrical Grid Stability Simulated Data* (Arzamasov, 2018),
+DOI [10.24432/C5PG66](https://doi.org/10.24432/C5PG66), CC BY 4.0.
+It has 10,000 simulated grids, each with reaction times `tau1–tau4`, nominal
+powers `p1–p4` and price-elasticity coefficients `g1–g4`. See
+[`docs/DATASET.md`](docs/DATASET.md).
+
+## Repository layout (target)
+
+```
+grid-stability-hybrid/
+├── AGENTS.md                 # rules for the coding agent (read first)
+├── CLAUDE.md                 # imports AGENTS.md for Claude Code
+├── README.md
+├── requirements.txt
+├── configs/default.yaml      # every seed, fraction, threshold and grid lives here
+├── data/
+│   ├── raw/                  # Data_for_UCI_named.csv (git-ignored)
+│   └── processed/            # split indices, fitted scaler, feature table
+├── src/gridhybrid/
+│   ├── config.py   data.py   features.py
+│   ├── mlp.py      train.py  tuning.py
+│   ├── expert/     facts.py  rules.py  engine.py
+│   ├── hybrid.py   metrics.py  plots.py  trace.py
+├── notebooks/grid_stability_hybrid.ipynb   # the graded, runnable notebook
+├── outputs/
+│   ├── predictions/          # per-system, per-split CSVs
+│   ├── logs/                 # loss-by-epoch, tuning trials
+│   ├── tables/               # the five-row results table
+│   └── figures/              # loss curves, stacked bar
+├── report/report.md          # short report (exported to PDF at the end)
+├── tests/
+└── docs/                     # specs: read these before coding
+```
+
+## Quickstart (once the code exists)
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+# download the zip from UCI (dataset 471) and put the CSV here:
+#   data/raw/Data_for_UCI_named.csv
+pytest -q
+jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb \
+  --output grid_stability_hybrid.executed.ipynb
+```
+
+## Documentation map
+
+| File | What it fixes |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Working rules, invariants and commands for the coding agent |
+| [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md) | The assignment as numbered requirements (`REQ-xx`) |
+| [`docs/PLAN.md`](docs/PLAN.md) | Milestones, tasks and definition of done, with progress checkboxes |
+| [`docs/DATASET.md`](docs/DATASET.md) | Dataset card, physics background and leakage traps |
+| [`docs/DATA_PIPELINE.md`](docs/DATA_PIPELINE.md) | Row definition, label, split, preprocessing and derived features |
+| [`docs/MLP_AND_TUNING.md`](docs/MLP_AND_TUNING.md) | Baseline MLP spec, training protocol and grid search |
+| [`docs/EXPERT_SYSTEM.md`](docs/EXPERT_SYSTEM.md) | Facts, rules, working memory and conflict resolution |
+| [`docs/HYBRID_AND_EVALUATION.md`](docs/HYBRID_AND_EVALUATION.md) | Hybrid policy, metrics, results table, figures and worked cases |
+| [`docs/REPORT_OUTLINE.md`](docs/REPORT_OUTLINE.md) | Report skeleton mapped to the requirements |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decision log and open questions |
+
+## Status
+
+See the checkboxes in [`docs/PLAN.md`](docs/PLAN.md).
