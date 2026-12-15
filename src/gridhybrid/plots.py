@@ -1,8 +1,16 @@
 """Matplotlib figures, one per function, saved as PNG to outputs/figures/.
 
-Colours: categorical slots 1-2 of the validated reference palette (blue for
-stable, orange for unstable, fixed per class, never by rank) and a single-hue
-blue ramp for rates. Text uses neutral inks, never series colours.
+Colours: one shared palette for every figure (the block below). Two
+categorical hues do all identity work, always in the same roles: petrol for
+slot 1 (stable / train / correct) and terracotta for slot 2 (unstable /
+validation / incorrect). "Review" is a warm stone neutral, not a third hue.
+Rates use a single-hue terracotta ramp, so "more unstable" reads as "more of
+the unstable colour". Text uses neutral inks, never series colours.
+
+Validated with the dataviz palette checks (OKLCH lightness band, chroma >= 0.10,
+CVD separation): petrol vs terracotta dE 15.7 under protanopia, 25.5 normal
+vision; white labels inside both fills reach >= 4.4:1. The ramp is monotone in
+lightness with a single hue.
 """
 
 from __future__ import annotations
@@ -16,14 +24,20 @@ from matplotlib.colors import LinearSegmentedColormap
 
 from gridhybrid.config import Config
 
-CLASS_COLORS = {0: "#257de0", 1: "#f47230"}  # stable, unstable
+# --- Shared palette (every figure) ----------------------------------------------
+PETROL = "#00809e"        # categorical slot 1
+TERRACOTTA = "#c4562f"    # categorical slot 2
+STONE = "#cfc8bd"         # neutral for "review" (no decision), not a series hue
+INK = "#1f2326"           # titles, values, in-fill labels on light fills
+INK_2 = "#5f646a"         # axis labels and ticks (5.97:1 on white)
+GRID = "#ece8e2"
+AXIS = "#c9c2b7"
+ON_FILL = "#ffffff"       # labels inside petrol / terracotta fills
+SEQ_TERRACOTTA = LinearSegmentedColormap.from_list(
+    "seq_terracotta", ["#f0cdb9", "#e6ad8e", "#d98c66", "#c96b42", "#a54e2c", "#76351f"])
+
+CLASS_COLORS = {0: PETROL, 1: TERRACOTTA}  # stable, unstable
 CLASS_NAMES = {0: "stable", 1: "unstable"}
-INK = "#191919"
-INK_2 = "#666666"
-GRID = "#e7e7e7"
-AXIS = "#c2c2c2"
-SEQ_BLUE = LinearSegmentedColormap.from_list(
-    "seq_blue", ["#cce3fd", "#84b9f3", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"])
 
 
 def _style(ax: plt.Axes) -> None:
@@ -69,7 +83,7 @@ def plot_feature_histograms(train: pd.DataFrame, features: list[str], cfg: Confi
         bins = np.histogram_bin_edges(train[col], bins=cfg.eda.histogram_bins)
         for cls in (0, 1):
             vals = train.loc[train["y"] == cls, col]
-            ax.hist(vals, bins=bins, density=True, histtype="stepfilled", alpha=0.25,
+            ax.hist(vals, bins=bins, density=True, histtype="stepfilled", alpha=0.14,
                     color=CLASS_COLORS[cls])
             ax.hist(vals, bins=bins, density=True, histtype="step", linewidth=1.5,
                     color=CLASS_COLORS[cls], label=CLASS_NAMES[cls])
@@ -109,12 +123,12 @@ def plot_tercile_rates(directions: pd.DataFrame, base_rate: float, cfg: Config) 
 def plot_tercile_heatmap(rate: pd.DataFrame, count: pd.DataFrame, name: str, cfg: Config) -> plt.Figure:
     """3x3 heat map of the unstable rate over (tau tercile x g tercile), annotated with n."""
     fig, ax = plt.subplots(figsize=(4.6, 3.8))
-    im = ax.imshow(rate.to_numpy(dtype=float), cmap=SEQ_BLUE, vmin=0, vmax=1, origin="lower")
+    im = ax.imshow(rate.to_numpy(dtype=float), cmap=SEQ_TERRACOTTA, vmin=0, vmax=1, origin="lower")
     for i in range(rate.shape[0]):
         for j in range(rate.shape[1]):
             value = rate.iat[i, j]
             ax.text(j, i, f"{value:.0%}\nn={count.iat[i, j]}", ha="center", va="center", fontsize=8,
-                    color="white" if value > 0.55 else INK)
+                    color=ON_FILL if value > 0.55 else INK)
     ax.set_xticks(range(rate.shape[1]), rate.columns.astype(str))
     ax.set_yticks(range(rate.shape[0]), rate.index.astype(str))
     ax.set_xlabel(f"{rate.columns.name} tercile", color=INK_2)
@@ -130,8 +144,8 @@ def plot_tercile_heatmap(rate: pd.DataFrame, count: pd.DataFrame, name: str, cfg
 
 # --- Report figures (M6) -------------------------------------------------------
 
-LOSS_COLORS = {"train_loss": "#257de0", "val_loss": "#f47230"}   # categorical slots 1-2
-OUTCOME_COLORS = {"correct": "#257de0", "incorrect": "#f47230", "review": "#c2c2c2"}
+LOSS_COLORS = {"train_loss": PETROL, "val_loss": TERRACOTTA}   # categorical slots 1-2
+OUTCOME_COLORS = {"correct": PETROL, "incorrect": TERRACOTTA, "review": STONE}
 
 
 def plot_loss_curves(histories: dict[str, pd.DataFrame], cfg: Config) -> plt.Figure:
@@ -175,7 +189,7 @@ def plot_outcomes_stacked(results: pd.DataFrame, cfg: Config, name: str = "outco
         for bar, v, b in zip(bars, values, bottom):
             if v >= 0.03 * n:
                 ax.text(bar.get_x() + bar.get_width() / 2, b + v / 2, str(int(v)), ha="center", va="center",
-                        fontsize=8, color="white" if key == "correct" else INK)
+                        fontsize=8, color=INK if key == "review" else ON_FILL)
         bottom += values
     for xi in x:
         ax.text(xi, n * 1.01, f"N={n}", ha="center", va="bottom", fontsize=7, color=INK_2)

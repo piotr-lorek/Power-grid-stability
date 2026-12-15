@@ -399,6 +399,27 @@ so this is **not a deviation**. On a machine that is not the original, the
 regenerated `p_unstable` values and per-epoch loss logs can differ in the
 last float digits. They are not frozen results.
 
+### D-20 — One shared figure palette: petrol / terracotta (2026-12-15, M7)
+Presentation only, so this is **not a deviation**: no data, model or number
+changed. The stock blue/orange gave way to one palette defined once at the top
+of `plots.py` and used by all seven figures:
+- **Petrol `#00809e`** = slot 1 (stable / train / correct) and **terracotta
+  `#c4562f`** = slot 2 (unstable / validation / incorrect). The roles are the
+  same in every figure.
+- **Stone `#cfc8bd`** = review (no decision), a neutral rather than a third hue.
+- **Single-hue terracotta ramp** for the unstable-rate heat maps.
+- Warm charcoal inks for text, white labels inside the two fills.
+
+Checked with the dataviz palette validator: OKLCH lightness 0.43–0.78 and
+chroma ≥ 0.10 for both hues (darker teals fall below the chroma floor and read
+grey), red-green CVD ΔE 15.7 (target ≥ 8), normal-vision ΔE 25.5, ≥ 3:1 against
+white, and white in-fill labels ≥ 4.4:1. The ramp is monotone in lightness with
+one hue; its lightest step is pale against white, acceptable for a labelled heat
+map with a colour bar. Histogram fill opacity was lowered from 0.25 to 0.14, so
+the class overlap reads as a light neutral instead of a muddy mix; the outlines
+carry the classes. The notebook was re-executed with `CUDA_VISIBLE_DEVICES=`
+so an unrelated PyTorch GPU warning (with a local path) is not saved in it.
+
 ## Answers to open questions
 
 ### Q1
