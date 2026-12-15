@@ -25,8 +25,9 @@ REQ-IDs show what each section satisfies.
 
 ## 3. Methods
 ### 3.1 Baseline MLP (REQ-M1…M3)
-- Architecture, loss, optimizer, lr, batch, epoch limit, early stopping and
-  seed: the settings *actually used*, from `baseline_mlp.json`.
+- Architecture, loss, optimizer, lr, full-batch training, 200 fixed epochs
+  (no early stopping, as in the lab) and seed: the settings *actually used*,
+  from `baseline_mlp.json`.
 ### 3.2 Expert system (REQ-E1…E5, REQ-P6)
 - Evidence for the directions: unstable rate by tercile of τ and γ (one small
   table or the heat map from EDA).
@@ -37,9 +38,9 @@ REQ-IDs show what each section satisfies.
 ### 3.3 Hybrid (REQ-H1…H2)
 - The decision table, copied exactly from the course policy.
 ### 3.4 Tuning (REQ-T1…T3, REQ-R5)
-- Search space (8 configurations), comparability rules, selection criterion
+- Search space (4 configurations, or as decided in Q6), comparability rules, selection criterion
   and tie-breaks.
-- **Table of all 8 trials** with validation macro-F1, and the selected
+- **Table of all trials** with validation macro-F1, and the selected
   settings.
 
 ## 4. Results (REQ-V1…V3, REQ-R3, REQ-P7)

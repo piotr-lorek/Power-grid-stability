@@ -19,8 +19,12 @@ first, then `docs/PLAN.md`, then the spec for the milestone you are on.
 5. **Ask the human** when an item is listed under *Open questions* in
    `docs/DECISIONS.md` and affects your milestone. Otherwise use the stated
    default and carry on.
-6. Keep commits small. Prefix messages with the milestone tag, e.g.
-   `M2: add fact extraction with training quantiles`.
+6. **Milestone workflow:** develop one milestone, stop and report to the
+   human. The human reviews it; only then is it committed, and only then does
+   the next milestone start. Commit messages use conventional prefixes, e.g.
+   `feat: add fact extraction with training quantiles` or
+   `docs: log mean vs max decision`. Do **not** add any `Co-Authored-By`
+   or other agent attribution line to commits.
 
 ## Hard invariants (never violate)
 
@@ -58,13 +62,13 @@ first, then `docs/PLAN.md`, then the spec for the milestone you are on.
 
 ## Tech defaults
 
-- Python 3.11, `numpy`, `pandas`, `scikit-learn` (split, scaler, metrics),
+- Python 3.12 (the shared `intro-to-ai/.venv`), `numpy`, `pandas`, `scikit-learn` (split, scaler, metrics),
   `matplotlib`, `pyyaml`, `pytest`, `jupyter`/`nbconvert`.
-- **MLP framework:** the brief says to *reuse the lab implementation*. If lab
-  code is present in the repo (e.g. `lab/` or pasted by the human), port it
-  into `src/gridhybrid/mlp.py` and keep its structure. If not, use **PyTorch
-  (CPU)** with the architecture in `docs/MLP_AND_TUNING.md`, and leave a TODO
-  in `DECISIONS.md` (open question Q1).
+- **MLP framework:** use **exactly** the lab5 MLP set-up
+  (`intro_to_ai/lab5/main.ipynb`): PyTorch, `Linear→ReLU→Linear→sigmoid`,
+  `nn.BCELoss`, Adam (lr 0.001, betas 0.9/0.999), full-batch training for 200
+  fixed epochs, no early stopping. Port it into `src/gridhybrid/mlp.py` and keep
+  its structure. This is non-negotiable (D-08).
 - All hyperparameters, seeds, fractions, quantiles and thresholds live in
   `configs/default.yaml`. No magic numbers in `src/`.
 - Library code goes in `src/gridhybrid/`. The notebook stays thin: it calls

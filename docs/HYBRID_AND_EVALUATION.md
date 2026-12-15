@@ -75,7 +75,8 @@ This is the evidence for REQ-T5.
 
 1. **Loss curves** — `outputs/figures/loss_curves.png`. Train and validation
    BCE by epoch for the baseline MLP and the tuned MLP (two panels or four
-   lines). Mark the restored best epoch with a vertical dashed line.
+   lines) over all 200 epochs. There is no early stopping (lab set-up, D-08),
+   so there is no restored-best-epoch marker.
 2. **Stacked bar** — `outputs/figures/outcomes_stacked.png`. One bar per
    system (5 bars, in table order), stacked as correct / incorrect / review.
    Use counts, not percentages, so it is visible that every bar sums to the

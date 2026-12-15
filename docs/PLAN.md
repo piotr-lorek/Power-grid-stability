@@ -7,13 +7,13 @@ milestones may *write* test predictions but must not inspect test scores.
 ---
 
 ## M0 — Repository setup
-- [ ] Create the layout from `README.md` (empty packages with `__init__.py`)
-- [ ] `requirements.txt` with pinned versions: python 3.11, numpy, pandas, scikit-learn, torch (CPU), matplotlib, pyyaml, joblib, pyarrow, pytest, jupyter, nbconvert
-- [ ] `.gitignore`: `data/raw/`, `.venv/`, `__pycache__/`, `.ipynb_checkpoints/`, large model files if any
-- [ ] `configs/default.yaml` with every value from the specs: `seed`, split fractions, derived-feature list, MLP baseline, tuning grid, early stopping, fact quantiles (1/3, 2/3), rule acceptance criteria, hybrid thresholds (0.50/0.80/0.20)
-- [ ] `src/gridhybrid/config.py` loads the YAML into a typed dataclass and sets all seeds (`random`, `numpy`, `torch`)
-- [ ] **Human:** download the UCI zip (dataset 471) and place `Data_for_UCI_named.csv` in `data/raw/`
-- [ ] A smoke test (`tests/test_smoke.py`) imports the package and loads the config
+- [x] Create the layout from `README.md` (empty packages with `__init__.py`)
+- [x] `requirements.txt` with pinned versions (Python 3.12, D-09): numpy, pandas, scikit-learn, torch (CPU), matplotlib, pyyaml, joblib, pyarrow, pytest, jupyter, nbconvert
+- [x] `.gitignore`: `data/raw/`, `.venv/`, `__pycache__/`, `.ipynb_checkpoints/`, large model files if any
+- [x] `configs/default.yaml` with every value from the specs: `seed`, split fractions, derived-feature list, MLP baseline (lab set-up, D-08), tuning grid, fact quantiles (1/3, 2/3), rule acceptance criteria, hybrid thresholds (0.50/0.80/0.20)
+- [x] `src/gridhybrid/config.py` loads the YAML into a typed dataclass and sets all seeds (`random`, `numpy`, `torch`)
+- [x] Download the UCI zip (dataset 471) and place `Data_for_UCI_named.csv` in `data/raw/` (done by the agent, D-10)
+- [x] A smoke test (`tests/test_smoke.py`) imports the package and loads the config
 
 **Done when:** `pytest -q` passes on a fresh clone and the CSV is found.
 
@@ -32,7 +32,7 @@ milestones may *write* test predictions but must not inspect test scores.
 
 ## M2 — Baseline MLP  → `docs/MLP_AND_TUNING.md`
 - [ ] Port the lab MLP (or the PyTorch default, see Q1) into `mlp.py`
-- [ ] Training loop with per-epoch train/val loss, early stopping and restore-best
+- [ ] Lab training loop (full batch, 200 fixed epochs, no early stopping) with per-epoch train/val loss
 - [ ] Train the baseline. Save weights, settings JSON and `loss_baseline.csv`
 - [ ] Save train/val/test predictions (`p_unstable`, `y_pred`)
 - [ ] Report **validation** accuracy and macro-F1 only
@@ -58,7 +58,7 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** the hybrid tests pass and the validation sanity table reconciles (decided + reviews = N).
 
 ## M5 — Tuning  → `docs/MLP_AND_TUNING.md` §Tuning
-- [ ] 8-trial grid in fixed order, re-seeding every trial
+- [ ] Answer Q6, then run the grid (4 trials by default) in fixed order, re-seeding every trial
 - [ ] Assert that trial 0 reproduces the baseline's val macro-F1
 - [ ] Log `tuning_trials.csv` and per-trial losses. Apply the selection and tie-breaks
 - [ ] Freeze the tuned model. Save tuned MLP predictions and `loss_tuned.csv`

@@ -5,27 +5,30 @@ Covers REQ-M1…M3 and REQ-T1…T5. Code: `src/gridhybrid/mlp.py`, `train.py`,
 
 ## Baseline MLP (stage 1)
 
+This is **exactly the lab5 set-up** (`intro_to_ai/lab5/main.ipynb`, class
+`MLP` / `TunableMLP`, function `train_mlp`). It is non-negotiable (D-08).
+
 | Setting | Value |
 |---|---|
+| Framework | PyTorch (CPU) |
 | Input | 15 standardised features (`DATA_PIPELINE.md` §5) |
-| Architecture | Linear(15→16) → ReLU → Linear(16→1) → sigmoid |
-| Loss | Binary cross-entropy (use the logits + `BCEWithLogitsLoss` form for numerical stability; it is the same loss) |
-| Optimizer | Adam, learning rate 0.001 |
-| Batch size | 32, shuffled every epoch with a seeded generator |
-| Epoch limit | 200 |
-| Early stopping | Monitor **validation loss**. Patience 20 epochs, min_delta 0. Restore the weights of the best epoch. |
-| Seed | `config.seed` (42) for weight initialisation and shuffling |
+| Architecture | `hidden = Linear(15→16)` → ReLU → `output = Linear(16→1)` → sigmoid inside `forward` |
+| Loss | `nn.BCELoss` on the sigmoid output (as in the lab) |
+| Optimizer | Adam, learning rate 0.001, betas (0.9, 0.999) |
+| Batch | **Full batch**: one `zero_grad → loss → backward → step` per epoch on all training rows |
+| Epochs | **200, fixed**. No early stopping; the weights after epoch 200 are the model |
+| Seed | `set_seeds(config.seed)` (42) right before the model is built: `random`, `numpy`, `torch` |
 | Class threshold | Predict 1 if `p ≥ 0.50` |
 
-Keep these values in `configs/default.yaml` under `mlp.baseline`. If the lab
-implementation differs (e.g. no early stopping, or a different framework),
-**the lab version wins**. Update this table and log it in `DECISIONS.md`.
+The values live in `configs/default.yaml` under `mlp.baseline`. Validation
+loss is computed every epoch for logging only (`torch.no_grad()`); it never
+changes training.
 
 ### Outputs
-- `outputs/logs/loss_baseline.csv` with columns `epoch, train_loss, val_loss`.
-  Log every epoch until training stops, and mark the restored best epoch.
+- `outputs/logs/loss_baseline.csv` with columns `epoch, train_loss, val_loss`
+  for all 200 epochs.
 - `outputs/models/baseline_mlp.pt` plus `baseline_mlp.json` holding the exact
-  settings used, best epoch, runtime and library versions.
+  settings used, runtime and library versions.
 - Predictions for **train, val and test**:
   `outputs/predictions/{split}_baseline_mlp.csv` (`row_id, y_true,
   p_unstable, y_pred`). Validation predictions are reused to sanity-check the
@@ -37,26 +40,28 @@ retrain or overwrite them.
 
 ## Tuning (stage 4)
 
-### Search space (grid search, 8 trials, fixed order)
+### Search space (grid search, 4 trials, fixed order)
 
-| Trial | Hidden width | Learning rate | Batch size |
+The lab trains full batch, so batch size is not a free setting. The brief's
+suggested grid has widths {16, 32} × learning rates {0.001, 0.01} × batch sizes
+{32, 64}. We keep the width and learning-rate axes and train every trial full
+batch. Whether to add a batch-size axis (a departure from the lab) is open
+question **Q6**, decided before M5.
+
+| Trial | Hidden width | Learning rate | Batch |
 |---|---|---|---|
-| 0 | 16 | 0.001 | 32 | ← baseline configuration (REQ-T2) |
-| 1 | 16 | 0.001 | 64 |
-| 2 | 16 | 0.01 | 32 |
-| 3 | 16 | 0.01 | 64 |
-| 4 | 32 | 0.001 | 32 |
-| 5 | 32 | 0.001 | 64 |
-| 6 | 32 | 0.01 | 32 |
-| 7 | 32 | 0.01 | 64 |
+| 0 | 16 | 0.001 | full | ← baseline configuration (REQ-T2) |
+| 1 | 16 | 0.01 | full |
+| 2 | 32 | 0.001 | full |
+| 3 | 32 | 0.01 | full |
 
-Trial order is the loop order `width → lr → batch`. It is the final
-tie-breaker, so it must be deterministic and logged.
+Trial order is the loop order `width → lr`. It is the final tie-breaker, so it
+must be deterministic and logged.
 
 ### Comparability rules (REQ-T2)
 - Same split, same 15 scaled inputs, Adam for every trial.
-- Same epoch limit (200) and early-stopping rule (val loss, patience 20,
-  restore best).
+- Same training protocol as the lab: full batch, 200 fixed epochs, no early
+  stopping.
 - Same seed policy: re-seed with `config.seed` at the start of **every**
   trial, so that trial 0 reproduces the baseline exactly. Test this: trial 0's
   val macro-F1 must equal the baseline's.
@@ -72,7 +77,7 @@ tie-breaker, so it must be deterministic and logged.
    honestly.
 
 ### Log (`outputs/logs/tuning_trials.csv`)
-`trial, width, lr, batch_size, best_epoch, epochs_run, val_loss_best,
+`trial, width, lr, batch_size, epochs_run, train_loss_final, val_loss_final,
 val_macro_f1, val_accuracy, runtime_s, selected`
 
 Also save each trial's per-epoch loss to `outputs/logs/tuning/trial_{k}.csv`.

@@ -28,14 +28,20 @@ It has 10,000 simulated grids, each with reaction times `tau1–tau4`, nominal
 powers `p1–p4` and price-elasticity coefficients `g1–g4`. See
 [`docs/DATASET.md`](docs/DATASET.md).
 
-## Repository layout (target)
+## Repository layout
+
+The project lives in the folder `Power grid stability/` (note the spaces: quote
+the path in shell commands), inside the course repository
+`intro-to-ai/src/intro_to_ai/`. It is self-contained: the library is the
+`gridhybrid` package under its own `src/`, not part of `intro_to_ai`.
 
 ```
-grid-stability-hybrid/
+Power grid stability/
 ├── AGENTS.md                 # rules for the coding agent (read first)
 ├── CLAUDE.md                 # imports AGENTS.md for Claude Code
 ├── README.md
-├── requirements.txt
+├── requirements.txt          # pinned to the shared intro-to-ai .venv
+├── pytest.ini                # puts src/ on the path for tests
 ├── configs/default.yaml      # every seed, fraction, threshold and grid lives here
 ├── data/
 │   ├── raw/                  # Data_for_UCI_named.csv (git-ignored)
@@ -49,20 +55,28 @@ grid-stability-hybrid/
 ├── outputs/
 │   ├── predictions/          # per-system, per-split CSVs
 │   ├── logs/                 # loss-by-epoch, tuning trials
+│   ├── models/               # frozen MLP weights, rules
 │   ├── tables/               # the five-row results table
 │   └── figures/              # loss curves, stacked bar
-├── report/report.md          # short report (exported to PDF at the end)
+├── report/report.md          # short report
 ├── tests/
 └── docs/                     # specs: read these before coding
 ```
 
-## Quickstart (once the code exists)
+The MLP is the lab5 model (`intro_to_ai/lab5/main.ipynb`) reused unchanged.
+
+## Quickstart
+
+Python 3.12. The project uses the course repository's shared virtual
+environment (`intro-to-ai/.venv`, managed by `uv`).
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+cd "intro-to-ai/src/intro_to_ai/Power grid stability"
+source ../../../.venv/bin/activate
+uv pip install -r requirements.txt     # or: pip install -r requirements.txt
 # download the zip from UCI (dataset 471) and put the CSV here:
-#   data/raw/Data_for_UCI_named.csv
+#   https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip
+#   -> data/raw/Data_for_UCI_named.csv
 pytest -q
 jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb \
   --output grid_stability_hybrid.executed.ipynb
