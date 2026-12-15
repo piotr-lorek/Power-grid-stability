@@ -337,6 +337,32 @@ incorrect cases is 0.012 (baseline hybrid) and 0.004 (tuned hybrid), vs
 - The M6 *Done when* ("regenerates from a single notebook run") is now
   satisfied.
 
+### D-18 — Report wording corrected after an independent review (2026-12-15, M7)
+Prose changes in `gridhybrid/report.py` only. No frozen artefact, prediction
+file or test-set number changed, so this is **not a deviation**.
+- **§1 physics:** the frequency-averaging window (a constant) and the
+  reaction delay τ (a varying input) were run together as cause and effect.
+  They are now two separate parameters. "The producer's swing dynamics" now
+  reads "the swing dynamics of the four nodes".
+- **§3.4 tuning:** the report now says why the grid has 4 configurations
+  instead of the brief's suggested 8: no batch axis, because training is full
+  batch (Q6).
+- **Case B (corrects D-16):** the old text compared individual consumers with
+  the thresholds of the consumer *means*, and presented row 8896 as the
+  "hidden by the mean" limitation. Against the upper training tercile of
+  individual consumer values (τ ≥ 6.790 s, γ ≥ 0.683 s⁻¹), no consumer is
+  both slow and sensitive: consumer 4 is slow but insensitive, and consumer 2
+  is sensitive but fast. The slow, sensitive node is the producer
+  (τ1 = 9.71 s, γ1 = 0.915 s⁻¹), and no fact looks at γ1. The paragraph and
+  the §6 limitation sentence are now derived from the row's values, so they
+  cannot claim a pattern the row does not show.
+- **Benefit and Conclusion:** the claim that the hybrid "accepts fewer
+  cases … than either part alone" was false against the expert (1,111 and
+  1,746 decided vs 598). Fewer missed unstable grids is now reported together
+  with the unstable grids sent to review, because part of the gain is
+  abstention. A new assert in `_check_claims` guards the ordering
+  expert < hybrid < MLP of decided cases.
+
 ## Answers to open questions
 
 ### Q1

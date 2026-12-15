@@ -7,10 +7,11 @@
 
 In Decentral Smart Grid Control (DSGC), every participant of a small grid watches the local
 frequency and treats it as a price signal: a falling frequency means electricity is scarce and
-therefore expensive. Each participant then changes its own power, more strongly the larger its
-price elasticity γ, and only after its reaction time τ, because the price is averaged over a
-time window. The producer's swing dynamics together with these delayed reactions form a feedback
-loop. When the reaction comes late and is strong, the correction overshoots and the grid can start
+therefore expensive. The frequency is averaged over a time window whose length is the same for
+every configuration. Each participant then changes its own power, more strongly the larger its
+price elasticity γ, and only after its own reaction delay τ, which is a separate parameter that
+varies between configurations. The swing dynamics of the four nodes together with these delayed
+reactions form a feedback loop. When the reaction comes late and is strong, the correction overshoots and the grid can start
 to oscillate, i.e. become linearly unstable. Knowing which parameter combinations lead there
 matters because an unstable configuration cannot hold its frequency.
 
@@ -146,7 +147,12 @@ thresholds serve both hybrids.
 
 ### 3.4 Tuning
 
-Grid search over hidden width × learning rate (4 configurations). Every trial uses the
+Grid search over hidden width (16 / 32) × learning rate
+(0.001 / 0.01), 4 configurations. The brief suggests a
+third axis, batch sizes 32 / 64, for 8 configurations. The lab MLP trains full batch (one optimizer step per
+epoch on all training rows), so batch size is not a setting of the lab protocol. To keep every trial
+identical to the lab, that axis was dropped and every trial is full batch (decision Q6 in
+`docs/DECISIONS.md`). Every trial uses the
 same split and inputs, Adam, the lab's full-batch 200-epoch protocol without early
 stopping, and is re-seeded with 42. Trial 0 is the baseline configuration and reproduces it
 exactly (asserted: same weights, same validation macro-F1). Selection: highest validation macro-F1 at
@@ -282,13 +288,15 @@ MLP (tuned):    p=1.0000 → 1
 hybrid (tuned):    review (disagree) → final review        correct: review (no decision)
 ```
 
-In Case B the rule fires on the consumer *means* (`tau_c_mean` = 4.372 s, `g_c_mean` = 0.396 s⁻¹) and concludes 0; the means hide individually slow consumer(s) τ4 = 7.480 s and individually sensitive consumer(s) γ2 = 0.741 s⁻¹ and a slow producer (τ1 = 9.708 s) (compared with the HIGH thresholds of the consumer means). The true label is 1: the MLP, which sees every individual input, is right and the rule is wrong. The hybrid sends the case to review instead of accepting either answer.
+In Case B the rule fires on the consumer *means* (`tau_c_mean` = 4.372 s, `g_c_mean` = 0.396 s⁻¹) and concludes 0. The true label is 1: the MLP, which sees every individual input, is right and the rule is wrong. Against the upper training tercile of individual values (consumers 2–4 pooled: τ ≥ 6.790 s, γ ≥ 0.683 s⁻¹; producer: τ1 ≥ 6.849 s, γ1 ≥ 0.677 s⁻¹), consumer 2 is sensitive but not slow (τ2 = 3.280 s, γ2 = 0.741 s⁻¹); consumer 3 is neither slow nor sensitive (τ3 = 2.356 s, γ3 = 0.066 s⁻¹); consumer 4 is slow but not sensitive (τ4 = 7.480 s, γ4 = 0.380 s⁻¹); the producer is slow and sensitive (τ1 = 9.708 s, γ1 = 0.915 s⁻¹). No single consumer is both slow and sensitive, so this is *not* a slow, sensitive consumer hidden by the mean. The slow, sensitive node is the producer, and the rule base cannot use that: no fact looks at the producer's γ, and a slow producer only counts together with slow consumers (R4). The hybrid sends the case to review instead of accepting either answer.
 
 ## 6. Discussion
 
 **Benefit.** Combining the two systems makes the accepted decisions more trustworthy: on the cases it
-decides, the tuned hybrid is correct 97.7 % of the time and misses
-26 unstable grids, against 61 for the tuned MLP alone. Tuning is what
+decides, the tuned hybrid is correct 97.7 % of the time and labels
+26 unstable grids as stable, against 61 for the tuned MLP alone.
+Part of that gain is abstention, not better decisions: the tuned hybrid also sends 138 unstable
+grids to review, which the tuned MLP would have decided. Tuning is what
 makes the hybrid usable: a better-trained MLP is more often confident, so reviews drop from 889 to
 254, and 0 cases turn from correct to incorrect.
 
@@ -301,13 +309,16 @@ against 0.0350 for its correct ones (`stab` is never an input).
 
 **Limitations.** The data are simulated with fixed constants, so the findings hold for this model only.
 There is a single seed. Under the lab's fixed-epoch protocol even the tuned MLP has not converged, so
-the tuning ranking reflects 200 full-batch steps. The rules see consumer means and cannot express
-interactions of individual consumers (Case B shows one).
+the tuning ranking reflects 200 full-batch steps. The rules see consumer means only, never the producer's γ, and cannot express interactions of individual nodes (Case B's slow, sensitive node is the producer).
 
 ## 7. Conclusion
 
-Learning and rules complement each other here: the hybrid accepts fewer cases but is more accurate on
-them and misses fewer unstable grids than either part alone. With the under-trained lab baseline the hybrid
+Learning and rules complement each other here. Each hybrid decides fewer cases than its MLP, which decides
+all of them, but more than the expert alone (1111 baseline and 1746 tuned, against
+598 for the expert). On the cases it decides it is more accurate than either part, and it
+labels fewer unstable grids as stable than either part. That last gain comes partly from sending doubtful
+unstable grids to review (488 in the baseline hybrid, 138 in the tuned one).
+With the under-trained lab baseline the hybrid
 must review 44 % of cases; tuning the MLP's learning rate cuts that to
 13 % and lowers errors at the same time. The price is more open conflicts
 between a confident MLP and the rules, which are the cases a human should look at.

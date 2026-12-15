@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from gridhybrid.config import Config
@@ -94,6 +95,9 @@ def _check_claims(a: "_Artefacts") -> None:
     for hyb, mlp in (("baseline_hybrid", "baseline_mlp"), ("tuned_hybrid", "tuned_mlp")):
         assert acc[hyb] > max(acc[mlp], acc["expert"]), f"{hyb} is not the most accurate on decided cases"
         assert missed[hyb] < min(missed[mlp], missed["expert"]), f"{hyb} does not miss the fewest unstable grids"
+    decided = r["decided"].astype(int)
+    for hyb, mlp in (("baseline_hybrid", "baseline_mlp"), ("tuned_hybrid", "tuned_mlp")):
+        assert decided["expert"] < decided[hyb] < decided[mlp], f"{hyb} does not decide between expert and MLP"
     assert r.loc["tuned_hybrid", "reviews"] < r.loc["baseline_hybrid", "reviews"], "tuning did not cut reviews"
     assert int(r.loc["tuned_hybrid", "incorrect"]) < int(r.loc["baseline_hybrid", "incorrect"])
     assert acc["tuned_mlp"] == acc[["baseline_mlp", "tuned_mlp"]].max(), "tuned MLP is not the best single classifier"
@@ -101,32 +105,63 @@ def _check_claims(a: "_Artefacts") -> None:
     assert a.loss_tuned["val_loss"].idxmin() == len(a.loss_tuned) - 1, "tuned MLP val loss is not still falling"
 
 
-def _case_b_paragraph(a: "_Artefacts", cfg: Config) -> str:
-    """Explain Case B from the row's own values (no hand-written specifics)."""
+def _case_b_paragraph(a: "_Artefacts", cfg: Config) -> tuple[str, str]:
+    """Explain Case B from the row's own values (no hand-written specifics).
+
+    Each node is compared with the upper training tercile of *individual* values (consumers 2-4
+    pooled; the producer on its own), not with the thresholds of the consumer means. Returns the
+    paragraph and the matching limitation sentence for §6, so neither claims more than the row shows.
+    """
     rid = int(a.worked.split("### Case B")[1].split("row_id: ")[1].split()[0])
-    row = pd.read_parquet(cfg.paths.processed_dir / "features_original_units.parquet").set_index("row_id").loc[rid]
+    feats = pd.read_parquet(cfg.paths.processed_dir / "features_original_units.parquet")
+    row = feats.set_index("row_id").loc[rid]
     hyb = a.bh.set_index("row_id").loc[rid]
-    th = a.thresholds
+    limitation = "The rules see consumer means and cannot express interactions of individual consumers."
     if hyb["reason"] != "disagree":
         return (f"Case B is the nearest available uncertainty case (row {rid}); see the selection line above "
-                "for the counts that led to it.")
+                "for the counts that led to it."), limitation
+
+    q = cfg.expert.quantile_high
+    train = feats[feats["split"] == "train"]
+    tau_hi = float(np.quantile(train[["tau2", "tau3", "tau4"]].to_numpy().ravel(), q))
+    g_hi = float(np.quantile(train[["g2", "g3", "g4"]].to_numpy().ravel(), q))
+    tau1_hi, g1_hi = float(np.quantile(train["tau1"], q)), float(np.quantile(train["g1"], q))
+
     expert, mlp, y = as_decision(str(hyb["expert_pred"])), int(hyb["mlp_pred"]), int(hyb["y_true"])
     who = "the MLP, which sees every individual input, is right and the rule is wrong" if mlp == y else \
           "here the rule is right and the MLP is wrong, so the review prevents an MLP error"
-    slow = [f"τ{i} = {row[f'tau{i}']:.3f} s" for i in (2, 3, 4) if row[f"tau{i}"] >= th["tau_c_mean"]["q_high"]]
-    sens = [f"γ{i} = {row[f'g{i}']:.3f} s⁻¹" for i in (2, 3, 4) if row[f"g{i}"] >= th["g_c_mean"]["q_high"]]
-    hidden = []
-    if slow:
-        hidden.append("individually slow consumer(s) " + ", ".join(slow))
-    if sens:
-        hidden.append("individually sensitive consumer(s) " + ", ".join(sens))
-    if row["tau1"] >= th["tau1"]["q_high"]:
-        hidden.append(f"a slow producer (τ1 = {row['tau1']:.3f} s)")
-    detail = ("; the means hide " + " and ".join(hidden) +
-              " (compared with the HIGH thresholds of the consumer means)") if hidden else ""
-    return (f"In Case B the rule fires on the consumer *means* (`tau_c_mean` = {row['tau_c_mean']:.3f} s, "
-            f"`g_c_mean` = {row['g_c_mean']:.3f} s⁻¹) and concludes {expert}{detail}. The true label is {y}: "
-            f"{who}. The hybrid sends the case to review instead of accepting either answer.")
+
+    def node(label: str, tau: float, g: float, t_hi: float, g_hi_: float, idx: str) -> tuple[str, bool]:
+        slow, sens = tau >= t_hi, g >= g_hi_
+        state = {(True, True): "slow and sensitive", (True, False): "slow but not sensitive",
+                 (False, True): "sensitive but not slow", (False, False): "neither slow nor sensitive"}[(slow, sens)]
+        return f"{label} is {state} (τ{idx} = {tau:.3f} s, γ{idx} = {g:.3f} s⁻¹)", slow and sens
+
+    consumers = [node(f"consumer {i}", row[f"tau{i}"], row[f"g{i}"], tau_hi, g_hi, str(i)) for i in (2, 3, 4)]
+    producer, producer_both = node("the producer", row["tau1"], row["g1"], tau1_hi, g1_hi, "1")
+    hidden = [i for (_, both), i in zip(consumers, (2, 3, 4)) if both]
+
+    if hidden:
+        pattern = (f"Consumer(s) {', '.join(map(str, hidden))} are slow *and* sensitive, which the consumer "
+                   "means hide: this is the limitation of mean-based facts.")
+        limitation = ("The rules see consumer means and cannot express interactions of individual consumers "
+                      "(Case B shows one).")
+    else:
+        pattern = ("No single consumer is both slow and sensitive, so this is *not* a slow, sensitive consumer "
+                   "hidden by the mean.")
+        if producer_both:
+            pattern += (" The slow, sensitive node is the producer, and the rule base cannot use that: no fact "
+                        "looks at the producer's γ, and a slow producer only counts together with slow "
+                        "consumers (R4).")
+            limitation = ("The rules see consumer means only, never the producer's γ, and cannot express "
+                          "interactions of individual nodes (Case B's slow, sensitive node is the producer).")
+    text = (f"In Case B the rule fires on the consumer *means* (`tau_c_mean` = {row['tau_c_mean']:.3f} s, "
+            f"`g_c_mean` = {row['g_c_mean']:.3f} s⁻¹) and concludes {expert}. The true label is {y}: {who}. "
+            f"Against the upper training tercile of individual values (consumers 2–4 pooled: τ ≥ {tau_hi:.3f} s, "
+            f"γ ≥ {g_hi:.3f} s⁻¹; producer: τ1 ≥ {tau1_hi:.3f} s, γ1 ≥ {g1_hi:.3f} s⁻¹), "
+            + "; ".join(c for c, _ in consumers) + f"; {producer}. {pattern} The hybrid sends the case to "
+            "review instead of accepting either answer.")
+    return text, limitation
 
 
 def _reason_counts(df: pd.DataFrame) -> dict[str, int]:
@@ -154,6 +189,7 @@ def build_report(cfg: Config) -> str:
     dis = a.th[a.th["reason"] == "disagree"]
     dis_mlp_right = int((dis["mlp_pred"] == dis["y_true"]).sum())
     tuned_incorrect = int(r.loc["tuned_hybrid", "incorrect"])
+    case_b_text, case_b_limitation = _case_b_paragraph(a, cfg)
 
     rule_ids = [x["id"] for x in a.rules]
     fallback = a.support[a.support["decision"].str.contains("fallback")]
@@ -201,10 +237,11 @@ def build_report(cfg: Config) -> str:
 
 In Decentral Smart Grid Control (DSGC), every participant of a small grid watches the local
 frequency and treats it as a price signal: a falling frequency means electricity is scarce and
-therefore expensive. Each participant then changes its own power, more strongly the larger its
-price elasticity γ, and only after its reaction time τ, because the price is averaged over a
-time window. The producer's swing dynamics together with these delayed reactions form a feedback
-loop. When the reaction comes late and is strong, the correction overshoots and the grid can start
+therefore expensive. The frequency is averaged over a time window whose length is the same for
+every configuration. Each participant then changes its own power, more strongly the larger its
+price elasticity γ, and only after its own reaction delay τ, which is a separate parameter that
+varies between configurations. The swing dynamics of the four nodes together with these delayed
+reactions form a feedback loop. When the reaction comes late and is strong, the correction overshoots and the grid can start
 to oscillate, i.e. become linearly unstable. Knowing which parameter combinations lead there
 matters because an unstable configuration cannot hold its frequency.
 
@@ -318,7 +355,12 @@ thresholds serve both hybrids.
 
 ### 3.4 Tuning
 
-Grid search over hidden width × learning rate ({len(a.trials)} configurations). Every trial uses the
+Grid search over hidden width ({' / '.join(map(str, cfg.tuning.hidden_widths))}) × learning rate
+({' / '.join(map(str, cfg.tuning.learning_rates))}), {len(a.trials)} configurations. The brief suggests a
+third axis, batch sizes 32 / 64, for 8 configurations. The lab MLP trains full batch (one optimizer step per
+epoch on all training rows), so batch size is not a setting of the lab protocol. To keep every trial
+identical to the lab, that axis was dropped and every trial is full batch (decision Q6 in
+`docs/DECISIONS.md`). Every trial uses the
 same split and inputs, Adam, the lab's full-batch {a.base['epochs_run']}-epoch protocol without early
 stopping, and is re-seeded with {a.base['seed']}. Trial 0 is the baseline configuration and reproduces it
 exactly (asserted: same weights, same validation macro-F1). Selection: highest validation macro-F1 at
@@ -388,13 +430,15 @@ picture:
 
 {a.worked.replace('## Worked cases (test set, selected from the baseline hybrid)', '').strip()}
 
-{_case_b_paragraph(a, cfg)}
+{case_b_text}
 
 ## 6. Discussion
 
 **Benefit.** Combining the two systems makes the accepted decisions more trustworthy: on the cases it
-decides, the tuned hybrid is correct {_pct(r.loc['tuned_hybrid', 'accuracy_decided'])} of the time and misses
-{ht('pos_missed')} unstable grids, against {int(r.loc['tuned_mlp', 'pos_missed'])} for the tuned MLP alone. Tuning is what
+decides, the tuned hybrid is correct {_pct(r.loc['tuned_hybrid', 'accuracy_decided'])} of the time and labels
+{ht('pos_missed')} unstable grids as stable, against {int(r.loc['tuned_mlp', 'pos_missed'])} for the tuned MLP alone.
+Part of that gain is abstention, not better decisions: the tuned hybrid also sends {ht('pos_reviewed')} unstable
+grids to review, which the tuned MLP would have decided. Tuning is what
 makes the hybrid usable: a better-trained MLP is more often confident, so reviews drop from {hb('reviews')} to
 {ht('reviews')}, and {a.trans['correct_to_incorrect']} cases turn from correct to incorrect.
 
@@ -407,13 +451,16 @@ against {stab('Tuned hybrid', 'correct')} for its correct ones (`stab` is never 
 
 **Limitations.** The data are simulated with fixed constants, so the findings hold for this model only.
 There is a single seed. Under the lab's fixed-epoch protocol even the tuned MLP has not converged, so
-the tuning ranking reflects 200 full-batch steps. The rules see consumer means and cannot express
-interactions of individual consumers (Case B shows one).
+the tuning ranking reflects 200 full-batch steps. {case_b_limitation}
 
 ## 7. Conclusion
 
-Learning and rules complement each other here: the hybrid accepts fewer cases but is more accurate on
-them and misses fewer unstable grids than either part alone. With the under-trained lab baseline the hybrid
+Learning and rules complement each other here. Each hybrid decides fewer cases than its MLP, which decides
+all of them, but more than the expert alone ({hb('decided')} baseline and {ht('decided')} tuned, against
+{int(r.loc['expert', 'decided'])} for the expert). On the cases it decides it is more accurate than either part, and it
+labels fewer unstable grids as stable than either part. That last gain comes partly from sending doubtful
+unstable grids to review ({hb('pos_reviewed')} in the baseline hybrid, {ht('pos_reviewed')} in the tuned one).
+With the under-trained lab baseline the hybrid
 must review {_pct(hb('reviews') / int(r['n'].iloc[0]), 0)} of cases; tuning the MLP's learning rate cuts that to
 {_pct(ht('reviews') / int(r['n'].iloc[0]), 0)} and lowers errors at the same time. The price is more open conflicts
 between a confident MLP and the rules, which are the cases a human should look at.
