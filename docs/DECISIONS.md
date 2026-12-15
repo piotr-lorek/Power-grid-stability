@@ -136,6 +136,50 @@ Lab set-up (D-08) on the 15 scaled inputs: 15→16→1, 273 parameters, seed 42,
   overwrite it with different weights. A rerun reproduced the weights, the
   loss log and all prediction files byte for byte.
 
+### D-13 — Expert system frozen: facts, thresholds and rules R1, R2, R4 (2026-12-15, M3)
+**Base features (3):** `tau_c_mean`, `g_c_mean` (mean aggregate, D-04) and
+`tau1`. Thresholds are training terciles (n = 6,000), frozen in
+`data/processed/fact_thresholds.json`:
+
+| Feature | LOW ≤ | HIGH ≥ |
+|---|---|---|
+| `tau_c_mean` | 4.5202 s | 5.9851 s |
+| `g_c_mean` | 0.4525 s⁻¹ | 0.5969 s⁻¹ |
+| `tau1` | 3.6804 s | 6.8488 s |
+
+Facts and candidate rules live in `configs/default.yaml` (`expert.facts`,
+`expert.candidate_rules`). **Training support table**
+(`outputs/tables/rule_support_train.csv`; base rates: unstable 0.638, stable 0.362):
+
+| Rule | IF | THEN | Support | Precision | Lift | Decision |
+|---|---|---|---|---|---|---|
+| R1 | SLOW ∧ SENSITIVE | 1 | 678 (11.3 %) | 0.981 | 1.54 | accepted |
+| R2 | FAST ∧ INSENSITIVE | 0 | 685 (11.4 %) | 0.794 | 2.19 | **accepted: class-0 fallback** |
+| R3 | FAST ∧ PRODUCER_FAST | 0 | 679 (11.3 %) | 0.738 | 2.04 | rejected: precision |
+| R4 | SLOW ∧ PRODUCER_SLOW | 1 | 688 (11.5 %) | 0.940 | 1.47 | accepted |
+
+- **Fallback used.** No class-0 rule reaches precision 0.80. R2 is the best
+  class-0 rule above 0.70 (0.794), so it is accepted under the documented
+  fallback (REQ-E2 needs one rule per class). Its lift of 2.19 is the highest of
+  all rules, because stable is the minority class.
+- The class-1 rules clear 0.80 easily, but their lift is only ~1.5, because
+  unstable is already 63.8 % of the data. The report must say this.
+- **R4 despite the non-monotone `tau1`** (D-04): the criteria are the frozen
+  gate, and R4 passes them. It is not redundant with R1: R4 alone (without R1)
+  fires on 448 training rows at precision 0.911. R1 and R4 fire together on 240.
+- **Validation** (transparency only, no changes made): R1 0.981, R2 0.828,
+  R3 0.673, R4 0.954. The selection would be the same on val.
+- **Expert behaviour:** train coverage 0.302 (1,811 / 6,000), accuracy on
+  decided 0.893; **val coverage 0.275 (550 / 2,000), accuracy on decided
+  0.911**; 0 `both_classes` on both splits.
+- **`both_classes` cannot occur with this rule base:** the only class-0 rule
+  needs `CONSUMERS_FAST` and both class-1 rules need `CONSUMERS_SLOW`, which
+  are opposite bands of `tau_c_mean`. A unit test checks this on the frozen
+  rules. In the hybrid, the expert is therefore either a firm class or
+  `no_rule`.
+- `rules.json` and `fact_thresholds.json` are frozen: the save functions refuse
+  different contents. A rerun reproduced all expert files byte for byte.
+
 ## Answers to open questions
 
 ### Q1

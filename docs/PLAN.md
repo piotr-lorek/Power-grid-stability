@@ -40,12 +40,12 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** a re-run gives identical val metrics, and the baseline is frozen.
 
 ## M3 — Expert system  → `docs/EXPERT_SYSTEM.md`
-- [ ] Fit tercile thresholds on train and save `fact_thresholds.json` (original units)
-- [ ] Fact extraction, `Rule` dataclass, generic engine with conflict resolution
-- [ ] Compute the training support table for the candidate rules. Apply the acceptance criteria. At least one rule per class
-- [ ] Freeze `rules.json`. Generate the markdown rule list
-- [ ] Save expert predictions for train/val/test with facts, fired rules and conflict status
-- [ ] `test_expert.py` passes. Note whether `both_classes` can occur with the real rule base
+- [x] Fit tercile thresholds on train and save `fact_thresholds.json` (original units)
+- [x] Fact extraction, `Rule` dataclass, generic engine with conflict resolution
+- [x] Compute the training support table for the candidate rules. Apply the acceptance criteria. At least one rule per class
+- [x] Freeze `rules.json`. Generate the markdown rule list
+- [x] Save expert predictions for train/val/test with facts, fired rules and conflict status
+- [x] `test_expert.py` passes. Note whether `both_classes` can occur with the real rule base
 
 **Done when:** the rule support table exists, the rules are frozen, and validation coverage/accuracy of the expert is printed.
 
