@@ -50,10 +50,10 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** the rule support table exists, the rules are frozen, and validation coverage/accuracy of the expert is printed.
 
 ## M4 — Baseline hybrid  → `docs/HYBRID_AND_EVALUATION.md` §1
-- [ ] `decide()` pure function plus row-wise application
-- [ ] `test_hybrid.py`: four branches, boundaries and the course example
-- [ ] Save baseline hybrid predictions (all splits)
-- [ ] Validation-only sanity table for MLP / expert / hybrid
+- [x] `decide()` pure function plus row-wise application
+- [x] `test_hybrid.py`: four branches, boundaries and the course example
+- [x] Save baseline hybrid predictions (all splits)
+- [x] Validation-only sanity table for MLP / expert / hybrid
 
 **Done when:** the hybrid tests pass and the validation sanity table reconciles (decided + reviews = N).
 

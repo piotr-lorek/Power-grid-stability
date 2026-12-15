@@ -180,6 +180,34 @@ Facts and candidate rules live in `configs/default.yaml` (`expert.facts`,
 - `rules.json` and `fact_thresholds.json` are frozen: the save functions refuse
   different contents. A rerun reproduced all expert files byte for byte.
 
+### D-14 — Baseline hybrid built; validation sanity check (2026-12-15, M4)
+`hybrid.decide(expert_pred, p, cfg.hybrid)` is a pure function of the course
+policy with thresholds 0.50 / 0.80 / 0.20 read from config. Comparisons are
+inclusive as specified and use raw floats. It is applied row by row to the
+frozen `{split}_expert.csv` and `{split}_baseline_mlp.csv` files. Nothing is
+retrained, and the same function will be reused unchanged for the tuned hybrid
+in M5. `metrics.system_metrics` implements §2 (coverage, accuracy on decided
+or "undefined", recall* with reviewed positives in the denominator, the
+positive breakdown with a reconciliation assert, false alarms).
+
+**Validation sanity table** (`outputs/tables/sanity_val_baseline_hybrid.csv`;
+validation only, N = 2,000, 1,276 unstable):
+
+| System | Decided | Coverage | Acc. decided | Recall* | Reviews | Unstable reviewed | Unstable missed | False alarms |
+|---|---|---|---|---|---|---|---|---|
+| Baseline MLP | 2000 | 1.000 | 0.832 | 0.896 | 0 | 0 | 133 | 204 |
+| Expert | 550 | 0.275 | 0.911 | 0.253 | 1450 | 916 | 37 | 12 |
+| Baseline hybrid | 1031 | 0.516 | 0.933 | 0.555 | 969 | 539 | 29 | 40 |
+
+Reasons (val): agree 527, disagree 23, expert-uncertain + MLP-confident 504,
+expert-uncertain + MLP-unsure 946. Decided + reviews = 2,000 for every system.
+
+**Observation for M5 and the report:** almost all reviews (946 / 969) come from
+expert-uncertain cases where the MLP is unsure. 52.6 % of validation
+probabilities lie strictly inside (0.20, 0.80) (median p = 0.69). This matches
+the under-trained baseline (D-12). A better-trained MLP should push more p
+outside the band and cut reviews. That is the REQ-T5 question for M5.
+
 ## Answers to open questions
 
 ### Q1
