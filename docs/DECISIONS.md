@@ -13,7 +13,7 @@ the report.
 | Q3 | Did the tuning lab use early stopping? If not, which fixed epoch count? | Early stopping on val loss, patience 20, limit 200 | M2, M5 |
 | Q4 | Submission format and deadline (PDF report? zipped repo? UPeL upload?) | PDF report + notebook + repo zip | M7 |
 | Q5 | Does "derive mean or maximum consumer reaction time *for both systems*" mean the derived feature goes to both the MLP and the rules? | Yes, see D-03 | M1 |
-| Q6 | The lab MLP trains full batch, so the brief's batch-size axis {32, 64} has no meaning. Keep a 4-trial grid (width × lr), or add a mini-batch axis as a documented departure from the lab? | 4-trial grid, full batch (D-08) | M5 |
+| Q6 | The lab MLP trains full batch, so the brief's batch-size axis {32, 64} has no meaning. Keep a 4-trial grid (width × lr), or add a mini-batch axis as a documented departure from the lab? | 4-trial grid, full batch (D-08) | M5 — **answered** |
 
 ## Decisions
 
@@ -208,6 +208,51 @@ probabilities lie strictly inside (0.20, 0.80) (median p = 0.69). This matches
 the under-trained baseline (D-12). A better-trained MLP should push more p
 outside the band and cut reviews. That is the REQ-T5 question for M5.
 
+### D-15 — Tuning: trial 3 (width 32, lr 0.01) selected and frozen (2026-12-15, M5)
+4-trial lab-style grid (Q6). Every trial is re-seeded with 42 and trained full
+batch for 200 epochs. Trial 0 reproduces the frozen baseline exactly: same val
+macro-F1 and bit-identical weights, both asserted in the stage.
+(`outputs/logs/tuning_trials.csv`, per-trial curves in `outputs/logs/tuning/`)
+
+| Trial | Width | lr | Final train BCE | Final val BCE | Val macro-F1 | Val accuracy | Selected |
+|---|---|---|---|---|---|---|---|
+| 0 | 16 | 0.001 | 0.3846 | 0.3912 | 0.8134 | 0.8315 | |
+| 1 | 16 | 0.01 | 0.1267 | 0.1532 | 0.9336 | 0.9390 | |
+| 2 | 32 | 0.001 | 0.3556 | 0.3627 | 0.8131 | 0.8335 | |
+| 3 | 32 | 0.01 | 0.0906 | 0.1250 | **0.9451** | 0.9495 | ✔ |
+
+- **Selection:** trial 3 wins outright (0.9451 vs 0.9336 after rounding to 4
+  d.p.), so no tie-break was needed. It is frozen as
+  `outputs/models/tuned_mlp.pt` / `.json`, with loss curve `loss_tuned.csv`.
+- **What helped (REQ-R5 benefit):** the learning rate. lr 0.01 gains about
+  +0.12 macro-F1 at either width. Width alone does nothing at lr 0.001 (0.8131
+  vs 0.8134). This confirms D-12: within a fixed 200 full-batch steps, the
+  baseline was under-trained, not under-sized.
+- **Still a limitation (REQ-R5 failure/caveat):** validation loss is at its
+  minimum at epoch 200 in *every* trial, so even the winner has not converged
+  under the lab's fixed-epoch protocol. The ranking reflects how far each
+  configuration gets in 200 steps, not its best achievable fit.
+- **Same hybrid, tuned probabilities** (validation only; test analysis is in M6):
+
+| Validation | Baseline hybrid | Tuned hybrid |
+|---|---|---|
+| Decided / reviews | 1031 / 969 | 1733 / 267 |
+| Accuracy on decided | 0.933 | 0.984 |
+| Recall* | 0.555 | 0.878 |
+| Unstable missed | 29 | 14 |
+| False alarms | 40 | 13 |
+| `agree` / `disagree` | 527 / 23 | 496 / 54 |
+| expert-uncertain: confident / unsure | 504 / 946 | 1237 / 213 |
+
+  The share of validation p inside (0.20, 0.80) falls from 52.6 % to 11.9 %,
+  so the expert-uncertain cases are mostly accepted now. **Mixed part
+  (REQ-T5):** disagreements with the rules *more than double* (23 → 54),
+  because the more confident MLP now contradicts R1/R2/R4 more often. Tuning
+  reduces reviews overall but creates new rule-vs-MLP conflicts.
+- Determinism: a full rerun (`--stage all`) reproduced every tuned and
+  baseline artefact byte for byte. The only varying field is `runtime_s` in the
+  JSON and trial logs.
+
 ## Answers to open questions
 
 ### Q1
@@ -226,4 +271,4 @@ The deadline is till tomorrow, so i suggest we develop everything today. Submiss
 Yes
 
 ### Q6
-_Open._ Default until answered: 4-trial grid (width × lr), full batch.
+Use the 4-trial grid, lab-style: widths {16, 32} × learning rates {0.001, 0.01}, full batch, 200 fixed epochs, no early stopping. No batch-size axis (answered 2026-12-15, before M5).

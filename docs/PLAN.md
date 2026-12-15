@@ -58,11 +58,11 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** the hybrid tests pass and the validation sanity table reconciles (decided + reviews = N).
 
 ## M5 — Tuning  → `docs/MLP_AND_TUNING.md` §Tuning
-- [ ] Answer Q6, then run the grid (4 trials by default) in fixed order, re-seeding every trial
-- [ ] Assert that trial 0 reproduces the baseline's val macro-F1
-- [ ] Log `tuning_trials.csv` and per-trial losses. Apply the selection and tie-breaks
-- [ ] Freeze the tuned model. Save tuned MLP predictions and `loss_tuned.csv`
-- [ ] Run the **same** hybrid with the tuned probabilities and save the predictions
+- [x] Answer Q6, then run the grid (4 trials by default) in fixed order, re-seeding every trial
+- [x] Assert that trial 0 reproduces the baseline's val macro-F1
+- [x] Log `tuning_trials.csv` and per-trial losses. Apply the selection and tie-breaks
+- [x] Freeze the tuned model. Save tuned MLP predictions and `loss_tuned.csv`
+- [x] Run the **same** hybrid with the tuned probabilities and save the predictions
 
 **Done when:** the selected configuration and its validation macro-F1 are logged, and the tuned hybrid files exist.
 
