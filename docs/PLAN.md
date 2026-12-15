@@ -31,11 +31,11 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** split counts are printed, the tests in `test_data.py` pass, and the EDA shows the τ/γ directions.
 
 ## M2 — Baseline MLP  → `docs/MLP_AND_TUNING.md`
-- [ ] Port the lab MLP (or the PyTorch default, see Q1) into `mlp.py`
-- [ ] Lab training loop (full batch, 200 fixed epochs, no early stopping) with per-epoch train/val loss
-- [ ] Train the baseline. Save weights, settings JSON and `loss_baseline.csv`
-- [ ] Save train/val/test predictions (`p_unstable`, `y_pred`)
-- [ ] Report **validation** accuracy and macro-F1 only
+- [x] Port the lab MLP (or the PyTorch default, see Q1) into `mlp.py`
+- [x] Lab training loop (full batch, 200 fixed epochs, no early stopping) with per-epoch train/val loss
+- [x] Train the baseline. Save weights, settings JSON and `loss_baseline.csv`
+- [x] Save train/val/test predictions (`p_unstable`, `y_pred`)
+- [x] Report **validation** accuracy and macro-F1 only
 
 **Done when:** a re-run gives identical val metrics, and the baseline is frozen.
 

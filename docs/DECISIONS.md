@@ -118,6 +118,24 @@ features (`p_c_max_abs`, `max_i(tau_i·g_i)`) were added. The histograms show
 them as inputs (REQ-P3). The scaler (`data/processed/scaler.joblib`) is fitted
 on the 6,000 training rows only.
 
+### D-12 — Baseline MLP frozen (2026-12-15, M2)
+Lab set-up (D-08) on the 15 scaled inputs: 15→16→1, 273 parameters, seed 42,
+200 full-batch epochs, runtime < 1 s on CPU. A unit test checks that
+`train_mlp` gives bit-identical weights to the lab5 loop copied verbatim.
+- **Validation (only):** accuracy **0.8315**, macro-F1 **0.8134**; final BCE
+  train 0.3846, val 0.3912. Test predictions are written but not scored.
+- **Loss logging:** both losses are evaluated at the end of each epoch, after
+  the optimizer step, under `no_grad`. The lab only printed the pre-step
+  training loss; logging does not change training.
+- **Observation for the report and M5:** validation loss is still falling at
+  epoch 200 (its minimum is the last epoch) and train ≈ val, so the baseline
+  is under-trained rather than overfitted. 200 full-batch steps at lr 0.001
+  are few. This is the lab set-up, kept on purpose. The lr = 0.01 trials in M5
+  are expected to gain from it, which is a concrete REQ-R5 "benefit" to discuss.
+- `outputs/models/baseline_mlp.pt` is frozen: `save_frozen_model` refuses to
+  overwrite it with different weights. A rerun reproduced the weights, the
+  loss log and all prediction files byte for byte.
+
 ## Answers to open questions
 
 ### Q1
