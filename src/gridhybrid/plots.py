@@ -126,3 +126,65 @@ def plot_tercile_heatmap(rate: pd.DataFrame, count: pd.DataFrame, name: str, cfg
     fig.tight_layout()
     _save(fig, name, cfg)
     return fig
+
+
+# --- Report figures (M6) -------------------------------------------------------
+
+LOSS_COLORS = {"train_loss": "#257de0", "val_loss": "#f47230"}   # categorical slots 1-2
+OUTCOME_COLORS = {"correct": "#257de0", "incorrect": "#f47230", "review": "#c2c2c2"}
+
+
+def plot_loss_curves(histories: dict[str, pd.DataFrame], cfg: Config) -> plt.Figure:
+    """Figure 1: train and validation BCE by epoch, one panel per model (shared y-axis).
+
+    No best-epoch marker: the lab set-up has no early stopping (D-08).
+    """
+    fig, axes = plt.subplots(1, len(histories), figsize=(5.2 * len(histories), 3.6), sharey=True)
+    for ax, (title, h) in zip(np.atleast_1d(axes), histories.items()):
+        for col, label in (("train_loss", "train"), ("val_loss", "validation")):
+            ax.plot(h["epoch"], h[col], color=LOSS_COLORS[col], linewidth=2, label=label)
+            ax.annotate(f"{h[col].iloc[-1]:.3f}", (h["epoch"].iloc[-1], h[col].iloc[-1]),
+                        xytext=(4, 6 if col == "val_loss" else -10), textcoords="offset points",
+                        fontsize=8, color=INK)
+        ax.set_title(title, color=INK, fontsize=10, loc="left")
+        ax.set_xlabel("epoch (full batch)", color=INK_2)
+        ax.set_xlim(0, h["epoch"].max() * 1.08)
+        _style(ax)
+    first = np.atleast_1d(axes)[0]
+    first.set_ylabel("BCE loss", color=INK_2)
+    first.legend(frameon=False, fontsize=8)
+    fig.suptitle("Training and validation loss", x=0.01, ha="left", color=INK, fontsize=12)
+    fig.tight_layout()
+    _save(fig, "loss_curves.png", cfg)
+    return fig
+
+
+def plot_outcomes_stacked(results: pd.DataFrame, cfg: Config, name: str = "outcomes_stacked.png",
+                          title: str = "Test outcomes per system") -> plt.Figure:
+    """Figure 2: one bar per system (table order), stacked correct / incorrect / review counts."""
+    labels = results["label"].tolist()
+    stacks = {"correct": results["correct"].to_numpy(), "incorrect": results["incorrect"].to_numpy(),
+              "review": results["reviews"].to_numpy()}
+    n = int(results["n"].iloc[0])
+    x = np.arange(len(labels))
+    fig, ax = plt.subplots(figsize=(8, 4.4))
+    bottom = np.zeros(len(labels))
+    for key, values in stacks.items():
+        bars = ax.bar(x, values, bottom=bottom, width=0.6, color=OUTCOME_COLORS[key], label=key,
+                      edgecolor="white", linewidth=2)
+        for bar, v, b in zip(bars, values, bottom):
+            if v >= 0.03 * n:
+                ax.text(bar.get_x() + bar.get_width() / 2, b + v / 2, str(int(v)), ha="center", va="center",
+                        fontsize=8, color="white" if key == "correct" else INK)
+        bottom += values
+    for xi in x:
+        ax.text(xi, n * 1.01, f"N={n}", ha="center", va="bottom", fontsize=7, color=INK_2)
+    ax.set_xticks(x, labels, fontsize=8)
+    ax.set_ylabel("test cases", color=INK_2)
+    ax.set_ylim(0, n * 1.1)
+    ax.set_title(title, color=INK, fontsize=11, loc="left")
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    _style(ax)
+    fig.tight_layout()
+    _save(fig, name, cfg)
+    return fig

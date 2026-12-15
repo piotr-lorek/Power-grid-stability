@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import torch
 
-from gridhybrid import data, eda, features, hybrid, metrics, plots, train, tuning
+from gridhybrid import data, eda, features, hybrid, metrics, plots, trace, train, tuning
 from gridhybrid.config import Config, load_config, set_seeds
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
@@ -281,9 +281,110 @@ def run_hybrid_stage(cfg: Config, mlp_name: str = "baseline_mlp",
     return HybridStageResult(hybrid_name, predictions, sanity, reasons)
 
 
+@dataclass
+class EvaluationResult:
+    results_test: pd.DataFrame
+    results_val: pd.DataFrame
+    delta: pd.DataFrame
+    transitions: pd.DataFrame
+    transition_counts: dict
+    worked_cases: str
+    posthoc_stab: pd.DataFrame
+    figures: dict
+
+
+def load_system_outputs(cfg: Config, split: str) -> dict[str, pd.DataFrame]:
+    pred_dir = cfg.paths.outputs_dir / "predictions"
+    return {name: hybrid.read_predictions(pred_dir, split, name) for name, _, _ in metrics.SYSTEMS}
+
+
+def posthoc_stab(cfg: Config, outputs: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Post-hoc only (everything is frozen): |stab| of test cases by outcome, per system.
+
+    stab is never an input; this only asks whether errors sit near the stability boundary.
+    """
+    raw = pd.read_csv(cfg.paths.raw_csv)
+    abs_stab = raw["stab"].abs()
+    rows = []
+    for name, label, col in metrics.SYSTEMS:
+        df = outputs[name]
+        oc = metrics.outcomes(df["y_true"], df[col])
+        vals = abs_stab.loc[df["row_id"].to_numpy()].to_numpy()
+        for outcome in metrics.OUTCOMES:
+            m = (oc == outcome).to_numpy()
+            rows.append({"system": label, "outcome": outcome, "n": int(m.sum()),
+                         "median_abs_stab": float(pd.Series(vals[m]).median()) if m.any() else float("nan")})
+    return pd.DataFrame(rows)
+
+
+def run_evaluation_stage(cfg: Config, result: DataStageResult) -> EvaluationResult:
+    """M6: score the five frozen systems on test (headline) and validation (supplementary)."""
+    tables = cfg.paths.outputs_dir / "tables"
+    test, val = load_system_outputs(cfg, "test"), load_system_outputs(cfg, "val")
+    # Identical test cases for all five systems, and every test row present.
+    metrics.check_same_cases(test)
+    test_ids = set(result.table.loc[result.table["split"] == "test", "row_id"])
+    assert all(set(df["row_id"]) == test_ids for df in test.values()), "a system is missing test rows"
+
+    res_test, res_val = metrics.results_table(test), metrics.results_table(val)
+    res_test.to_csv(tables / "results_test.csv", index=False)
+    (tables / "results_test.md").write_text(
+        metrics.results_markdown(res_test, "Table 1 - test set (headline)"), encoding="utf-8")
+    res_val.to_csv(tables / "results_val.csv", index=False)
+    (tables / "results_val.md").write_text(
+        metrics.results_markdown(res_val, "Supplementary - validation set (used for design and selection)"),
+        encoding="utf-8")
+
+    delta = metrics.delta_table(res_test)
+    matrix, counts = metrics.hybrid_transitions(test["baseline_hybrid"], test["tuned_hybrid"])
+    delta.to_csv(tables / "hybrid_delta_test.csv", index=False)
+    matrix.to_csv(tables / "hybrid_transitions_test.csv")
+    with open(tables / "hybrid_transition_counts_test.json", "w", encoding="utf-8") as fh:
+        json.dump(counts, fh, indent=2)
+
+    logs = cfg.paths.outputs_dir / "logs"
+    figs = {
+        "loss_curves": plots.plot_loss_curves({
+            "Baseline MLP (width 16, lr 0.001)": pd.read_csv(logs / "loss_baseline.csv"),
+            f"Tuned MLP (width {cfg_tuned_width(cfg)}, lr {cfg_tuned_lr(cfg)})": pd.read_csv(logs / "loss_tuned.csv"),
+        }, cfg),
+        "outcomes_stacked": plots.plot_outcomes_stacked(res_test, cfg),
+    }
+
+    system = ExpertSystem(expert_facts.load_thresholds(cfg.paths.processed_dir / "fact_thresholds.json"),
+                          expert_rules.load_rules(cfg.paths.outputs_dir / "models" / "rules.json"), cfg)
+    case_a = trace.select_case_a(test["baseline_hybrid"])
+    case_b = trace.select_case_b(test["baseline_hybrid"], cfg.hybrid)
+    worked = "\n".join([
+        "## Worked cases (test set, selected from the baseline hybrid)", "",
+        trace.format_case("Case A - agreement", case_a, result.table, system,
+                          test["baseline_hybrid"], test["tuned_hybrid"]),
+        trace.format_case("Case B - disagreement", case_b, result.table, system,
+                          test["baseline_hybrid"], test["tuned_hybrid"]),
+    ])
+    (tables / "worked_cases.md").write_text(worked, encoding="utf-8")
+
+    stab = posthoc_stab(cfg, test)
+    stab.to_csv(tables / "posthoc_stab_test.csv", index=False)
+    return EvaluationResult(res_test, res_val, delta, matrix, counts, worked, stab, figs)
+
+
+def _tuned_settings(cfg: Config) -> dict:
+    with open(cfg.paths.outputs_dir / "models" / "tuned_mlp.json", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def cfg_tuned_width(cfg: Config) -> int:
+    return int(_tuned_settings(cfg)["hidden_width"])
+
+
+def cfg_tuned_lr(cfg: Config) -> float:
+    return float(_tuned_settings(cfg)["learning_rate"])
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "all"], default="all")
+    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "all"], default="all")
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
@@ -331,6 +432,16 @@ def main(argv: list[str] | None = None) -> None:
         print("\nValidation sanity table, tuned (not the test results):\n",
               th.sanity_val.round(4).to_string(index=False))
         print("\nTuned hybrid reasons (val):\n", th.reasons_val.to_string())
+    if args.stage in ("evaluate", "all"):
+        ev = run_evaluation_stage(cfg, result)
+        print("\n" + metrics.results_markdown(ev.results_test, "Table 1 - test set (headline)"))
+        print(metrics.results_markdown(ev.results_val, "Supplementary - validation set"))
+        print("Baseline -> tuned hybrid (test):\n", ev.delta.to_string(index=False))
+        print("\nOutcome transitions (rows baseline, columns tuned):\n", ev.transitions.to_string())
+        print("\nTransition counts:", ev.transition_counts)
+        print("\n" + ev.worked_cases)
+        print("Post-hoc |stab| by outcome (test):\n", ev.posthoc_stab.round(4).to_string(index=False))
+        plt.close("all")
 
 
 if __name__ == "__main__":

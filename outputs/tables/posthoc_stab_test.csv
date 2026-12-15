@@ -1,0 +1,16 @@
+system,outcome,n,median_abs_stab
+Baseline MLP,correct,1657,0.0351451064453428
+Baseline MLP,incorrect,343,0.0134443080087891
+Baseline MLP,review,0,
+Expert system,correct,529,0.0417891130487811
+Expert system,incorrect,69,0.0116718017246987
+Expert system,review,1402,0.02734008432053435
+Baseline hybrid,correct,1017,0.0429788293420462
+Baseline hybrid,incorrect,94,0.0115529848228787
+Baseline hybrid,review,889,0.0205849652835931
+Tuned MLP,correct,1895,0.0322693211658074
+Tuned MLP,incorrect,105,0.00426884341478404
+Tuned MLP,review,0,
+Tuned hybrid,correct,1706,0.03495636739066395
+Tuned hybrid,incorrect,40,0.00388347798645941
+Tuned hybrid,review,254,0.00858237278672637

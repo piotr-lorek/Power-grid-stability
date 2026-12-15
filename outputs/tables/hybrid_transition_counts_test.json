@@ -1,0 +1,10 @@
+{
+  "review_to_accept": 722,
+  "review_to_accept_correct": 700,
+  "review_to_accept_incorrect": 22,
+  "accept_to_review": 87,
+  "correct_to_incorrect": 0,
+  "incorrect_to_correct": 15,
+  "unchanged_outcome": 1176,
+  "reason_changed": 809
+}

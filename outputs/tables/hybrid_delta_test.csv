@@ -1,0 +1,9 @@
+metric,baseline_hybrid,tuned_hybrid,change
+Decided,1111,1746,635
+Reviews,889,254,-635
+Accepted correct,1017,1706,689
+Accepted incorrect,94,40,-54
+Unstable accepted,736,1112,376
+Unstable reviewed,488,138,-350
+Unstable missed,52,26,-26
+False alarms,42,14,-28
