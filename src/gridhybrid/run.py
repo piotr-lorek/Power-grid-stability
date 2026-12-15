@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from gridhybrid import data, eda, features, metrics, plots, train
+from gridhybrid import data, eda, features, hybrid, metrics, plots, train
 from gridhybrid.config import Config, load_config, set_seeds
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
@@ -196,9 +196,45 @@ def run_expert_stage(cfg: Config, result: DataStageResult) -> ExpertStageResult:
     return ExpertStageResult(system, support_train, support_val, predictions, summaries)
 
 
+@dataclass
+class HybridStageResult:
+    name: str
+    predictions: dict[str, pd.DataFrame]
+    sanity_val: pd.DataFrame          # MLP / expert / hybrid on validation only
+    reasons_val: pd.Series
+
+
+def run_hybrid_stage(cfg: Config, mlp_name: str = "baseline_mlp",
+                     hybrid_name: str = "baseline_hybrid") -> HybridStageResult:
+    """Apply the fixed policy to the frozen expert file and one MLP's predictions (all splits).
+
+    Reads prediction files only: nothing is retrained. Only validation is summarised.
+    """
+    pred_dir = cfg.paths.outputs_dir / "predictions"
+    predictions = {}
+    for s in data.SPLITS:
+        frame = hybrid.apply_hybrid(hybrid.read_predictions(pred_dir, s, "expert"),
+                                    hybrid.read_predictions(pred_dir, s, mlp_name), cfg.hybrid)
+        frame.to_csv(pred_dir / f"{s}_{hybrid_name}.csv", index=False)
+        predictions[s] = frame
+
+    val_mlp = hybrid.read_predictions(pred_dir, "val", mlp_name)
+    val_exp = hybrid.read_predictions(pred_dir, "val", "expert")
+    val_hyb = predictions["val"]
+    sanity = metrics.metrics_table({
+        mlp_name: (val_mlp["y_true"], val_mlp["y_pred"]),
+        "expert": (val_exp["y_true"], val_exp["y_pred"]),
+        hybrid_name: (val_hyb["y_true"], val_hyb["final_label"]),
+    })
+    sanity.to_csv(cfg.paths.outputs_dir / "tables" / f"sanity_val_{hybrid_name}.csv", index=False)
+    reasons = val_hyb["reason"].value_counts().reindex(
+        ["agree", "disagree", "expert_uncertain_mlp_confident", "expert_uncertain_mlp_unsure"], fill_value=0)
+    return HybridStageResult(hybrid_name, predictions, sanity, reasons)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "all"], default="all")
+    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "all"], default="all")
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
@@ -230,6 +266,11 @@ def main(argv: list[str] | None = None) -> None:
         print("\nFrozen rule base:\n" + expert_rules.rules_to_markdown(ex.system.rules, cfg))
         for s, summ in ex.summaries.items():
             print(f"Expert {s}:", {k: round(v, 4) if isinstance(v, float) else v for k, v in summ.items()})
+    if args.stage in ("hybrid", "all"):
+        hy = run_hybrid_stage(cfg)
+        print("\nValidation sanity table (not the test results):\n",
+              hy.sanity_val.round(4).to_string(index=False))
+        print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
 
 
 if __name__ == "__main__":

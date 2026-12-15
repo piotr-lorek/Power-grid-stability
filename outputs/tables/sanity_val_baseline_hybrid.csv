@@ -1,0 +1,4 @@
+system,n,decided,reviews,coverage,accuracy_decided,correct,incorrect,recall_star,n_pos,pos_accepted,pos_reviewed,pos_missed,false_alarms
+baseline_mlp,2000,2000,0,1.0,0.8315,1663,337,0.89576802507837,1276,1143,0,133,204
+expert,2000,550,1450,0.275,0.9109090909090909,501,49,0.25313479623824453,1276,323,916,37,12
+baseline_hybrid,2000,1031,969,0.5155,0.933074684772066,962,69,0.554858934169279,1276,708,539,29,40
