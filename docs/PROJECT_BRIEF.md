@@ -80,11 +80,11 @@ wording here and the slides ever disagree, the slides win.
 Run this before submission. Each line should point to a notebook cell or a
 report section.
 
-- [ ] `stab`, `stabf` and `p1` are absent from every feature matrix (and a test asserts it)
-- [ ] Split sizes and class counts are printed and match the report
-- [ ] All five systems are evaluated on exactly the same test `row_id`s
-- [ ] Reviews in the table = `uncertain` (expert) or `review` (hybrid) counts
-- [ ] Recall* denominator = all actual unstable in test
-- [ ] "Unstable missed" (actual 1 → final 0) is reported for every system
-- [ ] The rule list in the report is copied from the code (generated, not retyped)
-- [ ] The notebook runs end to end from a fresh clone
+- [x] `stab`, `stabf` and `p1` are absent from every feature matrix (and a test asserts it) → `tests/test_data.py::test_feature_list_excludes_stab_stabf_p1`, `test_feature_table_contains_no_leak_column`; notebook §1; report §2
+- [x] Split sizes and class counts are printed and match the report → notebook §1 prints `split_counts`; report §2 table is generated from the same `outputs/tables/split_counts.csv`
+- [x] All five systems are evaluated on exactly the same test `row_id`s → `metrics.check_same_cases` + full-coverage assert in `run_evaluation_stage` (notebook §7); `tests/test_evaluation.py`
+- [x] Reviews in the table = `uncertain` (expert) or `review` (hybrid) counts → `metrics.system_metrics`; `tests/test_metrics.py`; Table 1 (report §4)
+- [x] Recall* denominator = all actual unstable in test → `metrics.system_metrics` (reconciliation assert); `tests/test_metrics.py::test_hand_example_hybrid`; Table 1 footnote
+- [x] "Unstable missed" (actual 1 → final 0) is reported for every system → Table 1 column *Unstable missed* (report §4, notebook §7)
+- [x] The rule list in the report is copied from the code (generated, not retyped) → `rules_to_markdown()` → `outputs/tables/rules.md` → report §3.2
+- [x] The notebook runs end to end from a fresh clone → verified on a copy of the committed files plus the downloaded CSV; all outputs byte-identical (D-17)

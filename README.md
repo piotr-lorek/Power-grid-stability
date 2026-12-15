@@ -50,7 +50,7 @@ Power grid stability/
 │   ├── config.py   data.py   features.py   eda.py   run.py
 │   ├── mlp.py      train.py  tuning.py
 │   ├── expert/     facts.py  rules.py  engine.py
-│   ├── hybrid.py   metrics.py  plots.py  trace.py
+│   ├── hybrid.py   metrics.py  plots.py  trace.py   report.py
 ├── notebooks/grid_stability_hybrid.ipynb   # the graded, runnable notebook
 ├── outputs/
 │   ├── predictions/          # per-system, per-split CSVs
@@ -81,6 +81,16 @@ pytest -q
 jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb \
   --output grid_stability_hybrid.executed.ipynb
 ```
+
+## Results and report
+
+- **Notebook:** `notebooks/grid_stability_hybrid.ipynb` runs every stage top to
+  bottom (about 10 s on CPU) and explains each result.
+- **Report:** `report/report.md` is generated from `outputs/` (no hand-typed
+  numbers). Table 1 is in `outputs/tables/results_test.md`, the figures are in
+  `outputs/figures/`.
+- **CLI mirror:** `python -m gridhybrid.run --stage all` (run with
+  `PYTHONPATH=src`).
 
 ## Documentation map
 

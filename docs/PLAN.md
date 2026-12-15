@@ -78,10 +78,10 @@ milestones may *write* test predictions but must not inspect test scores.
 **Done when:** the table and figures regenerate from a single notebook run, and the numbers reconcile.
 
 ## M7 — Notebook, report and submission
-- [ ] `notebooks/grid_stability_hybrid.ipynb`: sections mirror M1–M6, with markdown explaining each result. Runs top to bottom from a fresh clone
-- [ ] `report/report.md` written from `docs/REPORT_OUTLINE.md`. All numbers pulled from `outputs/` (no hand-typed numbers)
-- [ ] Run the grading-risk checklist in `docs/PROJECT_BRIEF.md`
-- [ ] Export the report to PDF. Tag the release `v1.0-submission`
+- [x] `notebooks/grid_stability_hybrid.ipynb`: sections mirror M1–M6, with markdown explaining each result. Runs top to bottom from a fresh clone
+- [x] `report/report.md` written from `docs/REPORT_OUTLINE.md`. All numbers pulled from `outputs/` (no hand-typed numbers)
+- [x] Run the grading-risk checklist in `docs/PROJECT_BRIEF.md`
+- [ ] Package the submission as a zip of the repository plus the markdown report (Q4, D-17), after the final commit. Tag only if the human asks
 
 **Done when:** every REQ-ID in `PROJECT_BRIEF.md` maps to a report section or notebook cell.
 
