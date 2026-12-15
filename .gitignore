@@ -1,0 +1,13 @@
+# Raw data is downloaded, never committed (UCI dataset 471)
+data/raw/
+
+# Environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Model files are tiny (16-32 hidden units) and are frozen artefacts, so
+# outputs/models/*.pt stays tracked. Ignore only checkpoints, if any appear.
+*.ckpt

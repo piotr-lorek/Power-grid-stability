@@ -1,0 +1,82 @@
+# Single source of every number used by src/gridhybrid. No magic numbers in code.
+# Paths are relative to the project root (the folder holding this configs/ dir).
+
+seed: 42
+
+paths:
+  raw_csv: data/raw/Data_for_UCI_named.csv
+  processed_dir: data/processed
+  outputs_dir: outputs
+
+# --- Data (docs/DATASET.md, docs/DATA_PIPELINE.md) -------------------------
+data:
+  expected_n_rows: 10000
+  expected_columns: [tau1, tau2, tau3, tau4, p1, p2, p3, p4, g1, g2, g3, g4, stab, stabf]
+  label_source: stabf
+  positive_label: unstable          # y = 1 iff stabf == "unstable" (D-01)
+  negative_label: stable
+  excluded_columns: [stab, stabf, p1]  # leakage guard (D-02)
+  raw_inputs: [tau1, tau2, tau3, tau4, p2, p3, p4, g1, g2, g3, g4]
+  energy_balance_tol: 1.0e-6        # |p1+p2+p3+p4| sanity check
+
+# --- Split (DATA_PIPELINE.md §3) --------------------------------------------
+split:
+  train: 0.60
+  val: 0.20
+  test: 0.20
+  stratify: true
+  class_rate_tolerance_pp: 1.0      # per-split unstable rate within ±1 pp of overall
+
+# --- Derived consumer features (DATA_PIPELINE.md §4, D-03) ------------------
+features:
+  derived:
+    tau_c_mean: {agg: mean, columns: [tau2, tau3, tau4]}
+    tau_c_max:  {agg: max,  columns: [tau2, tau3, tau4]}
+    g_c_mean:   {agg: mean, columns: [g2, g3, g4]}
+    g_c_max:    {agg: max,  columns: [g2, g3, g4]}
+
+# --- MLP: exactly the lab5 set-up (MLP_AND_TUNING.md, D-08) -----------------
+mlp:
+  baseline:
+    hidden_width: 16
+    activation: relu
+    output: sigmoid
+    loss: bce                       # nn.BCELoss on sigmoid outputs, as in the lab
+    optimizer: adam
+    learning_rate: 0.001
+    betas: [0.9, 0.999]
+    epochs: 200                     # fixed, full run
+    batch_size: null                # null = full batch (one step per epoch), as in the lab
+    early_stopping: false           # lab has none
+    class_threshold: 0.50           # predict 1 if p >= 0.50
+
+# --- Tuning (MLP_AND_TUNING.md §Tuning) -------------------------------------
+# Full-batch lab training has no batch size, so the grid is width x lr
+# (4 trials). Whether to add a batch dimension is open question Q6 (M5).
+tuning:
+  method: grid
+  hidden_widths: [16, 32]
+  learning_rates: [0.001, 0.01]
+  batch_sizes: [null]               # null = full batch
+  loop_order: [hidden_width, learning_rate, batch_size]
+  selection_metric: val_macro_f1
+  selection_threshold: 0.50
+  tie_round_decimals: 4
+  tie_breaks: [smaller_width, lower_trial]
+
+# --- Expert system (EXPERT_SYSTEM.md, D-07) ---------------------------------
+expert:
+  quantile_low: 0.3333333333333333   # LOW  <= q(1/3) on train
+  quantile_high: 0.6666666666666666  # HIGH >= q(2/3) on train
+  rule_acceptance:
+    min_precision: 0.80
+    min_support_frac: 0.02          # of training rows (>= 120 of 6000)
+    class0_fallback_min_precision: 0.70
+    min_rules_per_class: 1
+    max_rules: 5
+
+# --- Hybrid policy: fixed by the course, never tuned -------------------------
+hybrid:
+  mlp_class_threshold: 0.50         # p >= 0.50 -> class 1
+  confident_high: 0.80              # p >= 0.80 -> confident (inclusive)
+  confident_low: 0.20               # p <= 0.20 -> confident (inclusive)

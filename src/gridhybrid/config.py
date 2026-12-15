@@ -1,0 +1,260 @@
+"""Load ``configs/default.yaml`` into typed, frozen dataclasses and seed RNGs.
+
+Every number the library uses comes from the YAML file; this module only
+parses and validates it.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "default.yaml"
+
+
+@dataclass(frozen=True)
+class PathsConfig:
+    raw_csv: Path
+    processed_dir: Path
+    outputs_dir: Path
+
+
+@dataclass(frozen=True)
+class DataConfig:
+    expected_n_rows: int
+    expected_columns: tuple[str, ...]
+    label_source: str
+    positive_label: str
+    negative_label: str
+    excluded_columns: tuple[str, ...]
+    raw_inputs: tuple[str, ...]
+    energy_balance_tol: float
+
+
+@dataclass(frozen=True)
+class SplitConfig:
+    train: float
+    val: float
+    test: float
+    stratify: bool
+    class_rate_tolerance_pp: float
+
+
+@dataclass(frozen=True)
+class DerivedFeature:
+    name: str
+    agg: str
+    columns: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FeaturesConfig:
+    derived: tuple[DerivedFeature, ...]
+
+    @property
+    def derived_names(self) -> tuple[str, ...]:
+        return tuple(f.name for f in self.derived)
+
+
+@dataclass(frozen=True)
+class MLPConfig:
+    hidden_width: int
+    activation: str
+    output: str
+    loss: str
+    optimizer: str
+    learning_rate: float
+    betas: tuple[float, float]
+    epochs: int
+    batch_size: int | None  # None = full batch (lab set-up)
+    early_stopping: bool
+    class_threshold: float
+
+
+@dataclass(frozen=True)
+class TuningConfig:
+    method: str
+    hidden_widths: tuple[int, ...]
+    learning_rates: tuple[float, ...]
+    batch_sizes: tuple[int | None, ...]
+    loop_order: tuple[str, ...]
+    selection_metric: str
+    selection_threshold: float
+    tie_round_decimals: int
+    tie_breaks: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RuleAcceptanceConfig:
+    min_precision: float
+    min_support_frac: float
+    class0_fallback_min_precision: float
+    min_rules_per_class: int
+    max_rules: int
+
+
+@dataclass(frozen=True)
+class ExpertConfig:
+    quantile_low: float
+    quantile_high: float
+    rule_acceptance: RuleAcceptanceConfig
+
+
+@dataclass(frozen=True)
+class HybridConfig:
+    mlp_class_threshold: float
+    confident_high: float
+    confident_low: float
+
+
+@dataclass(frozen=True)
+class Config:
+    seed: int
+    paths: PathsConfig
+    data: DataConfig
+    split: SplitConfig
+    features: FeaturesConfig
+    mlp_baseline: MLPConfig
+    tuning: TuningConfig
+    expert: ExpertConfig
+    hybrid: HybridConfig
+
+    @property
+    def mlp_inputs(self) -> tuple[str, ...]:
+        """Raw inputs followed by derived features (the MLP column order)."""
+        return self.data.raw_inputs + self.features.derived_names
+
+
+def _tuple(values: Any) -> tuple:
+    return tuple(values)
+
+
+def _build(raw: dict[str, Any], root: Path) -> Config:
+    p = raw["paths"]
+    paths = PathsConfig(
+        raw_csv=root / p["raw_csv"],
+        processed_dir=root / p["processed_dir"],
+        outputs_dir=root / p["outputs_dir"],
+    )
+    d = raw["data"]
+    data = DataConfig(
+        expected_n_rows=int(d["expected_n_rows"]),
+        expected_columns=_tuple(d["expected_columns"]),
+        label_source=d["label_source"],
+        positive_label=d["positive_label"],
+        negative_label=d["negative_label"],
+        excluded_columns=_tuple(d["excluded_columns"]),
+        raw_inputs=_tuple(d["raw_inputs"]),
+        energy_balance_tol=float(d["energy_balance_tol"]),
+    )
+    s = raw["split"]
+    split = SplitConfig(
+        train=float(s["train"]),
+        val=float(s["val"]),
+        test=float(s["test"]),
+        stratify=bool(s["stratify"]),
+        class_rate_tolerance_pp=float(s["class_rate_tolerance_pp"]),
+    )
+    features = FeaturesConfig(
+        derived=tuple(
+            DerivedFeature(name=name, agg=spec["agg"], columns=_tuple(spec["columns"]))
+            for name, spec in raw["features"]["derived"].items()
+        )
+    )
+    m = raw["mlp"]["baseline"]
+    mlp = MLPConfig(
+        hidden_width=int(m["hidden_width"]),
+        activation=m["activation"],
+        output=m["output"],
+        loss=m["loss"],
+        optimizer=m["optimizer"],
+        learning_rate=float(m["learning_rate"]),
+        betas=(float(m["betas"][0]), float(m["betas"][1])),
+        epochs=int(m["epochs"]),
+        batch_size=None if m["batch_size"] is None else int(m["batch_size"]),
+        early_stopping=bool(m["early_stopping"]),
+        class_threshold=float(m["class_threshold"]),
+    )
+    t = raw["tuning"]
+    tuning = TuningConfig(
+        method=t["method"],
+        hidden_widths=tuple(int(w) for w in t["hidden_widths"]),
+        learning_rates=tuple(float(lr) for lr in t["learning_rates"]),
+        batch_sizes=tuple(None if b is None else int(b) for b in t["batch_sizes"]),
+        loop_order=_tuple(t["loop_order"]),
+        selection_metric=t["selection_metric"],
+        selection_threshold=float(t["selection_threshold"]),
+        tie_round_decimals=int(t["tie_round_decimals"]),
+        tie_breaks=_tuple(t["tie_breaks"]),
+    )
+    e = raw["expert"]
+    ra = e["rule_acceptance"]
+    expert = ExpertConfig(
+        quantile_low=float(e["quantile_low"]),
+        quantile_high=float(e["quantile_high"]),
+        rule_acceptance=RuleAcceptanceConfig(
+            min_precision=float(ra["min_precision"]),
+            min_support_frac=float(ra["min_support_frac"]),
+            class0_fallback_min_precision=float(ra["class0_fallback_min_precision"]),
+            min_rules_per_class=int(ra["min_rules_per_class"]),
+            max_rules=int(ra["max_rules"]),
+        ),
+    )
+    h = raw["hybrid"]
+    hybrid = HybridConfig(
+        mlp_class_threshold=float(h["mlp_class_threshold"]),
+        confident_high=float(h["confident_high"]),
+        confident_low=float(h["confident_low"]),
+    )
+    return Config(
+        seed=int(raw["seed"]),
+        paths=paths,
+        data=data,
+        split=split,
+        features=features,
+        mlp_baseline=mlp,
+        tuning=tuning,
+        expert=expert,
+        hybrid=hybrid,
+    )
+
+
+def _validate(cfg: Config) -> None:
+    total = cfg.split.train + cfg.split.val + cfg.split.test
+    if abs(total - 1.0) > 1e-9:
+        raise ValueError(f"split fractions must sum to 1, got {total}")
+    leaked = set(cfg.mlp_inputs) & set(cfg.data.excluded_columns)
+    if leaked:
+        raise ValueError(f"excluded columns used as inputs: {sorted(leaked)}")
+    if not 0.0 < cfg.expert.quantile_low < cfg.expert.quantile_high < 1.0:
+        raise ValueError("expert quantiles must satisfy 0 < low < high < 1")
+    h = cfg.hybrid
+    if not 0.0 < h.confident_low < h.mlp_class_threshold < h.confident_high < 1.0:
+        raise ValueError("hybrid thresholds must satisfy 0 < low < class < high < 1")
+    for f in cfg.features.derived:
+        if f.agg not in {"mean", "max"}:
+            raise ValueError(f"unknown aggregate {f.agg!r} for {f.name}")
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    """Read the YAML config, resolve paths against the project root and validate."""
+    path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
+    with open(path, encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    cfg = _build(raw, root=path.resolve().parent.parent)
+    _validate(cfg)
+    return cfg
+
+
+def set_seeds(seed: int) -> None:
+    """Seed every random source, as the lab's ``set_seed`` does."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
