@@ -180,7 +180,7 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
 
     logs = cfg.paths.outputs_dir / "logs"
     (logs / "tuning").mkdir(parents=True, exist_ok=True)
-    grid.trials.to_csv(logs / "tuning_trials.csv", index=False)
+    train.write_log_keep_runtime(grid.trials, logs / "tuning_trials.csv")
     for k, run in enumerate(grid.runs):
         run.history.to_csv(logs / "tuning" / f"trial_{k}.csv", index=False)
 

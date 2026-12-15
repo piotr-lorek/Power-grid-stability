@@ -102,3 +102,21 @@ def test_classification_metrics_hand_example():
     m = classification_metrics([1, 1, 1, 0, 0], [1, 1, 0, 0, 1])
     assert m["accuracy"] == pytest.approx(0.6)
     assert m["macro_f1"] == pytest.approx((2 / 3 + 0.5) / 2)
+
+
+def test_runtime_only_changes_keep_existing_records(cfg, tmp_path):
+    import json
+
+    import pandas as pd
+
+    from gridhybrid.train import write_log_keep_runtime, write_settings_json
+    path = tmp_path / "m.json"
+    write_settings_json(path, cfg.mlp_baseline, {"runtime_s": 1.0, "val": 0.5})
+    write_settings_json(path, cfg.mlp_baseline, {"runtime_s": 2.0, "val": 0.5})   # runtime only: kept
+    assert json.loads(path.read_text())["runtime_s"] == 1.0
+    write_settings_json(path, cfg.mlp_baseline, {"runtime_s": 3.0, "val": 0.6})   # real change: rewritten
+    assert json.loads(path.read_text())["runtime_s"] == 3.0
+    log = tmp_path / "t.csv"
+    write_log_keep_runtime(pd.DataFrame({"trial": [0], "f1": [0.8], "runtime_s": [0.1]}), log)
+    write_log_keep_runtime(pd.DataFrame({"trial": [0], "f1": [0.8], "runtime_s": [0.9]}), log)
+    assert pd.read_csv(log)["runtime_s"].tolist() == [0.1]

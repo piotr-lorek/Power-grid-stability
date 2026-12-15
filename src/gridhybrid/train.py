@@ -9,6 +9,7 @@ influences training.
 
 from __future__ import annotations
 
+import io
 import json
 import platform
 import time
@@ -113,11 +114,30 @@ def library_versions() -> dict[str, str]:
 
 
 def write_settings_json(path: str | Path, mlp_cfg: MLPConfig, extra: dict) -> None:
+    """Write the settings record. Wall-clock runtime is not reproducible, so a rerun that
+    changes nothing but ``runtime_s`` keeps the first record (byte-identical reruns)."""
+    path = Path(path)
     settings = {**asdict(mlp_cfg), **extra, "library_versions": library_versions(),
                 "loss_logging": "end of epoch, after the optimizer step, under no_grad"}
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    settings = json.loads(json.dumps(settings))       # normalise tuples etc. as stored
+    if path.exists():
+        old = json.loads(path.read_text(encoding="utf-8"))
+        if {k: v for k, v in old.items() if k != "runtime_s"} == {k: v for k, v in settings.items() if k != "runtime_s"}:
+            return
+    path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(settings, fh, indent=2)
+
+
+def write_log_keep_runtime(df: pd.DataFrame, path: str | Path) -> None:
+    """Write a CSV log; if only its ``runtime_s`` column would change, keep the existing file."""
+    path = Path(path)
+    if path.exists():
+        old = pd.read_csv(path)
+        new = pd.read_csv(io.StringIO(df.to_csv(index=False)))
+        if old.drop(columns="runtime_s").equals(new.drop(columns="runtime_s")):
+            return
+    df.to_csv(path, index=False)
 
 
 def predictions_frame(row_id: np.ndarray, y_true: np.ndarray, p: np.ndarray, threshold: float) -> pd.DataFrame:
