@@ -363,21 +363,6 @@ file or test-set number changed, so this is **not a deviation**.
   abstention. A new assert in `_check_claims` guards the ordering
   expert < hybrid < MLP of decided cases.
 
-### D-22 — Notebook extended for the presentation; no-rules check added to the code (2026-12-17, after M7)
-Requested by the human, who presents from the notebook. No frozen artefact, prediction file or
-existing result changed, so this is **not a deviation**.
-- **§0** states the problem and draws the grid and the feedback loop (`plots.plot_grid_model`).
-- **§5** shows the hybrid policy as a table generated from the config (`hybrid.policy_markdown`).
-- **§7** adds the post-hoc check from the paper: each hybrid next to the same MLP with the same review
-  band but no rules (`run.run_rules_check` → `outputs/tables/posthoc_no_rules.csv`,
-  `outputs/figures/coverage_accuracy.png`). It reads saved predictions only, was made after the final
-  evaluation, and is not a sixth system. On test, accuracy on decided is 0.984 without rules vs 0.977
-  for the tuned hybrid (validation: level at 0.984), so the gain comes from abstaining.
-- Only the new cells were executed for the saved notebook; the older outputs are those of the original
-  run, and cells were renumbered. Retraining on another CPU can differ in the last bits, and
-  the freeze guard then raises. A full run with freshly trained weights in a separate copy gave
-  byte-identical `results_test.md`, `hybrid_delta_test.csv`, `worked_cases.md` and `posthoc_no_rules.csv`.
-
 ### D-19 — Weight freeze guard tolerates cross-machine float noise (2026-12-15, M7)
 **Problem.** On a second machine (same Python, torch 2.15.0, numpy, pandas,
 scikit-learn; same split, scaler and data SHA-256) the notebook stopped at
@@ -452,6 +437,21 @@ The `REQ-xx` IDs are defined in `PROJECT_BRIEF.md`, which is not in the zip, so
 the report's requirement map now has a middle column that paraphrases each
 requirement of the course brief. A test checks that every entry has a
 description and contains no character that would break the table.
+
+### D-22 — Notebook extended for the presentation; no-rules check added to the code (2026-12-17, after M7)
+Requested by the human, who presents from the notebook. No frozen artefact, prediction file or
+existing result changed, so this is **not a deviation**.
+- **§0** states the problem and draws the grid and the feedback loop (`plots.plot_grid_model`).
+- **§5** shows the hybrid policy as a table generated from the config (`hybrid.policy_markdown`).
+- **§7** adds the post-hoc check from the paper: each hybrid next to the same MLP with the same review
+  band but no rules (`run.run_rules_check` → `outputs/tables/posthoc_no_rules.csv`,
+  `outputs/figures/coverage_accuracy.png`). It reads saved predictions only, was made after the final
+  evaluation, and is not a sixth system. On test, accuracy on decided is 0.984 without rules vs 0.977
+  for the tuned hybrid (validation: level at 0.984), so the gain comes from abstaining.
+- Built on a copy that lacked D-19 to D-21, then merged with them. The two new figures use the D-20
+  palette. Only the new cells were executed for the saved notebook; the older outputs are those of the
+  earlier run, and cells were renumbered. The merged notebook was also run in full on another machine:
+  the freeze guard (D-19) accepted the retrained weights and all results tables came out unchanged.
 
 ## Answers to open questions
 

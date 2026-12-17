@@ -27,6 +27,8 @@ from gridhybrid.config import Config
 # --- Shared palette (every figure) ----------------------------------------------
 PETROL = "#00809e"        # categorical slot 1
 TERRACOTTA = "#c4562f"    # categorical slot 2
+PETROL_TINT = "#e0f0f3"   # light node fills in the grid diagram
+TERRACOTTA_TINT = "#f8e8e1"
 STONE = "#cfc8bd"         # neutral for "review" (no decision), not a series hue
 INK = "#1f2326"           # titles, values, in-fill labels on light fills
 INK_2 = "#5f646a"         # axis labels and ticks (5.97:1 on white)
@@ -213,7 +215,7 @@ def plot_grid_model(cfg: Config) -> plt.Figure:
     for x, y in nodes.values():
         star.plot([0, x], [0, y], color=INK_2, linewidth=1.5, zorder=1)
     for k, (x, y) in {1: (0, 0), **nodes}.items():
-        star.scatter(x, y, s=1300, zorder=2, linewidth=2, facecolor="#fdeee6" if k == 1 else "#e6f0fc",
+        star.scatter(x, y, s=1300, zorder=2, linewidth=2, facecolor=TERRACOTTA_TINT if k == 1 else PETROL_TINT,
                      edgecolor=CLASS_COLORS[1] if k == 1 else CLASS_COLORS[0])
         star.text(x, y, str(k), ha="center", va="center", fontsize=13, color=INK, zorder=3)
         beside = k == 2                                  # below node 2 runs its line

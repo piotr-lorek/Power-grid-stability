@@ -378,7 +378,7 @@ class RulesCheckResult:
 def run_rules_check(cfg: Config) -> RulesCheckResult:
     """Post-hoc, after the final evaluation: what do the rules add beyond the option to abstain?
 
-    Reads the saved predictions only. Nothing is trained, selected or changed (D-19).
+    Reads the saved predictions only. Nothing is trained, selected or changed.
     """
     parts = {}
     for split, name in (("test", "test"), ("val", "validation")):
