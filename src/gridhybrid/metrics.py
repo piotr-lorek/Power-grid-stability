@@ -8,6 +8,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 
+from gridhybrid.config import HybridConfig
+from gridhybrid.hybrid import review_band_labels
+
 UNDEFINED = "undefined"
 
 
@@ -167,4 +170,20 @@ def delta_table(results: pd.DataFrame) -> pd.DataFrame:
                        ("false_alarms", "False alarms")):
         rows.append({"metric": label, "baseline_hybrid": int(b[key]), "tuned_hybrid": int(t[key]),
                      "change": int(t[key]) - int(b[key])})
+    return pd.DataFrame(rows)
+
+
+def no_rules_table(outputs: dict[str, pd.DataFrame], h: HybridConfig) -> pd.DataFrame:
+    """Post-hoc: each hybrid next to the same MLP with the same review band but no rules.
+
+    Separates the two things a hybrid adds to its MLP: the option to abstain, and the rules.
+    """
+    check_same_cases(outputs)
+    rows = []
+    for mlp, label in (("baseline_mlp", "Baseline"), ("tuned_mlp", "Tuned")):
+        hyb = outputs[mlp.replace("_mlp", "_hybrid")]
+        rows.append({"label": f"{label} hybrid", **system_metrics(hyb["y_true"], hyb["final_label"])})
+        m = outputs[mlp]
+        rows.append({"label": f"{label} MLP + review band, no rules",
+                     **system_metrics(m["y_true"], review_band_labels(m["p_unstable"], h))})
     return pd.DataFrame(rows)

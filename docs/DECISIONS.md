@@ -363,6 +363,21 @@ file or test-set number changed, so this is **not a deviation**.
   abstention. A new assert in `_check_claims` guards the ordering
   expert < hybrid < MLP of decided cases.
 
+### D-19 — Notebook extended for the presentation; no-rules check added to the code (2026-12-17, after M7)
+Requested by the human, who presents from the notebook. No frozen artefact, prediction file or
+existing result changed, so this is **not a deviation**.
+- **§0** states the problem and draws the grid and the feedback loop (`plots.plot_grid_model`).
+- **§5** shows the hybrid policy as a table generated from the config (`hybrid.policy_markdown`).
+- **§7** adds the post-hoc check from the paper: each hybrid next to the same MLP with the same review
+  band but no rules (`run.run_rules_check` → `outputs/tables/posthoc_no_rules.csv`,
+  `outputs/figures/coverage_accuracy.png`). It reads saved predictions only, was made after the final
+  evaluation, and is not a sixth system. On test, accuracy on decided is 0.984 without rules vs 0.977
+  for the tuned hybrid (validation: level at 0.984), so the gain comes from abstaining.
+- Only the new cells were executed for the saved notebook; the older outputs are those of the original
+  run, and cells were renumbered. Retraining on another CPU can differ in the last bits, and
+  the freeze guard then raises. A full run with freshly trained weights in a separate copy gave
+  byte-identical `results_test.md`, `hybrid_delta_test.csv`, `worked_cases.md` and `posthoc_no_rules.csv`.
+
 ## Answers to open questions
 
 ### Q1

@@ -89,3 +89,15 @@ def test_apply_hybrid_rejects_mismatched_rows(h):
     mlp = pd.DataFrame({"row_id": [1, 3], "y_true": [0, 1], "p_unstable": [0.1, 0.9]})
     with pytest.raises(ValueError):
         apply_hybrid(expert, mlp, h)
+
+
+# --- Policy table shown in the notebook ----------------------------------------
+
+def test_policy_markdown_shows_the_configured_thresholds_and_four_branches():
+    from gridhybrid.config import load_config
+    from gridhybrid.hybrid import policy_markdown
+    text = policy_markdown(load_config().hybrid)
+    rows = [line for line in text.splitlines() if line.startswith("| ")][1:]   # without the header
+    assert len(rows) == 4
+    assert [("accept" in r, "review" in r) for r in rows] == [(True, False), (False, True)] * 2
+    assert "p ≥ 0.80 or p ≤ 0.20" in text and "0.20 < p < 0.80" in text

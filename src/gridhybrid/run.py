@@ -369,6 +369,27 @@ def run_evaluation_stage(cfg: Config, result: DataStageResult) -> EvaluationResu
     return EvaluationResult(res_test, res_val, delta, matrix, counts, worked, stab, figs)
 
 
+@dataclass
+class RulesCheckResult:
+    table: pd.DataFrame          # test and validation, each hybrid next to its no-rules variant
+    figure: plt.Figure
+
+
+def run_rules_check(cfg: Config) -> RulesCheckResult:
+    """Post-hoc, after the final evaluation: what do the rules add beyond the option to abstain?
+
+    Reads the saved predictions only. Nothing is trained, selected or changed (D-19).
+    """
+    parts = {}
+    for split, name in (("test", "test"), ("val", "validation")):
+        parts[split] = metrics.no_rules_table(load_system_outputs(cfg, split), cfg.hybrid)
+        parts[split].insert(0, "split", name)
+    table = pd.concat(parts.values(), ignore_index=True)
+    table.to_csv(cfg.paths.outputs_dir / "tables" / "posthoc_no_rules.csv", index=False)
+    results = metrics.results_table(load_system_outputs(cfg, "test"))
+    return RulesCheckResult(table, plots.plot_coverage_accuracy(results, parts["test"], cfg))
+
+
 def _tuned_settings(cfg: Config) -> dict:
     with open(cfg.paths.outputs_dir / "models" / "tuned_mlp.json", encoding="utf-8") as fh:
         return json.load(fh)
@@ -440,6 +461,9 @@ def main(argv: list[str] | None = None) -> None:
         print("\nOutcome transitions (rows baseline, columns tuned):\n", ev.transitions.to_string())
         print("\nTransition counts:", ev.transition_counts)
         print("\n" + ev.worked_cases)
+        print("Post-hoc, rules switched off:\n", run_rules_check(cfg).table[
+            ["split", "label", "decided", "accuracy_decided", "incorrect", "pos_missed", "false_alarms"]
+        ].round(4).to_string(index=False), "\n")
         print("Post-hoc |stab| by outcome (test):\n", ev.posthoc_stab.round(4).to_string(index=False))
         plt.close("all")
 

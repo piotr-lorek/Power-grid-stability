@@ -99,3 +99,26 @@ def test_case_b_largest_confidence_then_fallbacks():
                       (6, 0, 0.18, "uncertain", "", "0", "expert_uncertain_mlp_confident")])
     choice = select_case_b(confident, h_cfg)
     assert choice.row_id == 6 and choice.note == "disagree: 0, expert-uncertain + MLP unsure: 0"
+
+
+# --- Post-hoc check: the same MLP and review band, rules switched off -----------
+
+def test_review_band_labels_hand_example():
+    from gridhybrid.hybrid import review_band_labels
+    h = load_config().hybrid
+    # inclusive at 0.80 and 0.20; everything strictly between goes to review
+    assert review_band_labels([0.95, 0.80, 0.79, 0.50, 0.21, 0.20, 0.0], h) == [
+        1, 1, "review", "review", "review", 0, 0]
+
+
+def test_no_rules_table_pairs_each_hybrid_with_its_mlp():
+    from gridhybrid.metrics import no_rules_table
+    mlp = pd.DataFrame({"row_id": [1, 2, 3, 4], "y_true": [1, 1, 0, 0], "p_unstable": [0.9, 0.5, 0.1, 0.85]})
+    hyb = _sys(["1", "0", "0", "review"], col="final_label")     # row 2: a rule forces a wrong accept
+    t = no_rules_table({"baseline_mlp": mlp, "baseline_hybrid": hyb, "tuned_mlp": mlp, "tuned_hybrid": hyb},
+                       load_config().hybrid)
+    assert t["label"].tolist() == ["Baseline hybrid", "Baseline MLP + review band, no rules",
+                                   "Tuned hybrid", "Tuned MLP + review band, no rules"]
+    with_rules, without = t.iloc[0], t.iloc[1]
+    assert (with_rules["decided"], with_rules["incorrect"], with_rules["pos_missed"]) == (3, 1, 1)
+    assert (without["decided"], without["incorrect"], without["false_alarms"]) == (3, 1, 1)

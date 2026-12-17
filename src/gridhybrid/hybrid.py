@@ -55,6 +55,24 @@ def decide(expert_pred, p: float, h: HybridConfig) -> tuple[str, int | str, str]
     return "review", REVIEW, "expert_uncertain_mlp_unsure"
 
 
+def review_band_labels(p_unstable, h: HybridConfig) -> list[int | str]:
+    """Post-hoc variant without rules: the same policy with an expert that is always silent."""
+    return [decide(UNCERTAIN, p, h)[1] for p in p_unstable]
+
+
+def policy_markdown(h: HybridConfig) -> str:
+    """The decision table as markdown, with the thresholds read from the config."""
+    hi, lo = f"{h.confident_high:.2f}", f"{h.confident_low:.2f}"
+    return "\n".join([
+        "| Rules say | MLP says | Action | Final label | Why |",
+        "|---|---|---|---|---|",
+        "| stable or unstable | the same class | **accept** | that class | both agree |",
+        "| stable or unstable | the other class | **review** | none | they disagree |",
+        f"| nothing (no rule fires) | p ≥ {hi} or p ≤ {lo} | **accept** | MLP class | MLP is confident |",
+        f"| nothing (no rule fires) | {lo} < p < {hi} | **review** | none | MLP is unsure |",
+    ]) + "\n"
+
+
 def apply_hybrid(expert: pd.DataFrame, mlp: pd.DataFrame, h: HybridConfig) -> pd.DataFrame:
     """Row-wise policy on frozen expert and MLP prediction frames of one split.
 

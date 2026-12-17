@@ -188,3 +188,78 @@ def plot_outcomes_stacked(results: pd.DataFrame, cfg: Config, name: str = "outco
     fig.tight_layout()
     _save(fig, name, cfg)
     return fig
+
+
+# --- Presentation figures (notebook) -------------------------------------------
+
+def plot_grid_model(cfg: Config) -> plt.Figure:
+    """The simulated system: the 4-node star grid (left) and the delayed feedback loop (right)."""
+    fig, (star, loop) = plt.subplots(1, 2, figsize=(10.5, 4), width_ratios=[1, 1.5])
+    nodes = {2: (0, 1), 3: (-0.87, -0.5), 4: (0.87, -0.5)}
+    for x, y in nodes.values():
+        star.plot([0, x], [0, y], color=INK_2, linewidth=1.5, zorder=1)
+    for k, (x, y) in {1: (0, 0), **nodes}.items():
+        star.scatter(x, y, s=1300, zorder=2, linewidth=2, facecolor="#fdeee6" if k == 1 else "#e6f0fc",
+                     edgecolor=CLASS_COLORS[1] if k == 1 else CLASS_COLORS[0])
+        star.text(x, y, str(k), ha="center", va="center", fontsize=13, color=INK, zorder=3)
+        beside = k == 2                                  # below node 2 runs its line
+        star.text(x + 0.27 * beside, y - 0.33 * (not beside), "producer" if k == 1 else "consumer",
+                  ha="left" if beside else "center", va="center", fontsize=9, color=INK_2, zorder=3)
+    star.set(xlim=(-1.5, 1.5), ylim=(-1.1, 1.35), aspect="equal")
+    star.set_title("The grid: one producer, three consumers", color=INK, fontsize=11, loc="left")
+
+    boxes = {"imbalance": (0, 1, "power imbalance"), "frequency": (2, 1, "grid frequency\nchanges"),
+             "price": (2, 0, "read as a\nprice signal"), "power": (0, 0, "node changes its power\n(strength γ)")}
+    for x, y, text in boxes.values():
+        loop.text(x, y, text, ha="center", va="center", fontsize=10, color=INK,
+                  bbox={"boxstyle": "round,pad=0.6", "facecolor": "white", "edgecolor": AXIS})
+    arrow = {"arrowstyle": "-|>", "color": INK_2, "linewidth": 1.5, "shrinkA": 0, "shrinkB": 0}
+    for start, end in (((0.62, 1), (1.45, 1)), ((2, 0.72), (2, 0.28)), ((1.5, 0), (0.78, 0)), ((0, 0.28), (0, 0.78))):
+        loop.annotate("", xy=end, xytext=start, arrowprops=arrow)
+    loop.text(1.14, 0.08, "delay τ", ha="center", fontsize=10, color=INK)
+    loop.set(xlim=(-0.95, 2.6), ylim=(-0.45, 1.4))
+    loop.set_title("The feedback loop: a late, strong reaction feeds the swing", color=INK, fontsize=11, loc="left")
+    for ax in (star, loop):
+        ax.axis("off")
+    fig.tight_layout()
+    _save(fig, "grid_model.png", cfg)
+    return fig
+
+
+def plot_coverage_accuracy(results: pd.DataFrame, no_rules: pd.DataFrame, cfg: Config) -> plt.Figure:
+    """Coverage vs accuracy on decided test cases: five systems (filled) and the no-rules variants (open)."""
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    sys_rows = results.set_index("system")
+    open_rows = no_rules[no_rules["label"].str.contains("no rules")].reset_index(drop=True)
+    blue, orange = CLASS_COLORS[0], CLASS_COLORS[1]
+    marker = {"baseline_mlp": ("o", blue), "tuned_mlp": ("o", blue), "expert": ("s", INK_2),
+              "baseline_hybrid": ("D", orange), "tuned_hybrid": ("D", orange)}
+    offset = {"baseline_mlp": (-10, 0, "right"), "tuned_mlp": (0, -16, "center"), "expert": (10, 0, "left"),
+              "baseline_hybrid": (10, 0, "left"), "tuned_hybrid": (-2, -18, "center")}
+
+    def point(row):
+        return 100 * row["coverage"], 100 * row["accuracy_decided"]
+
+    def label(xy, text, dx, dy, ha):
+        ax.annotate(text, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va="center", fontsize=9, color=INK)
+
+    for (_, o), hyb in zip(open_rows.iterrows(), ("baseline_hybrid", "tuned_hybrid")):
+        a, b = point(o), point(sys_rows.loc[hyb])
+        ax.plot([a[0], b[0]], [a[1], b[1]], color=INK_2, linestyle=":", linewidth=1.2, zorder=1)
+        ax.scatter(*a, s=70, facecolor="white", edgecolor=blue, linewidth=2, zorder=3)
+        label(a, o["label"].replace(" + review band, no rules", " with review band, no rules"), 0, 15, "center")
+    for name, (shape, color) in marker.items():
+        row = sys_rows.loc[name]
+        ax.scatter(*point(row), s=70, marker=shape, color=color, edgecolor="white", linewidth=1, zorder=2)
+        dx, dy, ha = offset[name]
+        label(point(row), row["label"], dx, dy, ha)
+    ax.set(xlim=(20, 112), ylim=(80, 101.5))
+    ax.set_xticks(range(20, 101, 20))
+    ax.set_yticks(range(80, 101, 5))
+    ax.set_xlabel("coverage: share of cases decided (%)", color=INK_2)
+    ax.set_ylabel("accuracy on decided cases (%)", color=INK_2)
+    ax.set_title("Test set: up and to the right is better", color=INK, fontsize=11, loc="left")
+    _style(ax)
+    fig.tight_layout()
+    _save(fig, "coverage_accuracy.png", cfg)
+    return fig
