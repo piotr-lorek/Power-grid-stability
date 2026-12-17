@@ -1,4 +1,4 @@
-"""The lab5 MLP, ported unchanged (D-08).
+"""The lab5 MLP, ported unchanged.
 
 Source: ``intro_to_ai/lab5/main.ipynb``, classes ``MLP`` / ``TunableMLP``:
 ``hidden = Linear(in_dim, hidden)`` -> ReLU -> ``output = Linear(hidden, 1)``

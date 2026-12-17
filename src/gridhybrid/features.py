@@ -1,6 +1,6 @@
 """Derived consumer features, the feature table and the train-only scaler (M1).
 
-Spec: docs/DATA_PIPELINE.md §4-5. Derived features are per-row (no fitting);
+Derived features are per-row (no fitting);
 the scaler is fitted on training rows only.
 """
 

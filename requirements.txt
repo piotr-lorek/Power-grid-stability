@@ -1,4 +1,4 @@
-# Python 3.12 (see DECISIONS.md D-09). Pins match the shared intro-to-ai .venv.
+# Python 3.12. Pins match the environment the submitted results were produced with.
 # For a CPU-only torch wheel on a fresh machine, add:
 #   --extra-index-url https://download.pytorch.org/whl/cpu
 numpy==2.5.4

@@ -363,7 +363,7 @@ file or test-set number changed, so this is **not a deviation**.
   abstention. A new assert in `_check_claims` guards the ordering
   expert < hybrid < MLP of decided cases.
 
-### D-19 — Notebook extended for the presentation; no-rules check added to the code (2026-12-17, after M7)
+### D-22 — Notebook extended for the presentation; no-rules check added to the code (2026-12-17, after M7)
 Requested by the human, who presents from the notebook. No frozen artefact, prediction file or
 existing result changed, so this is **not a deviation**.
 - **§0** states the problem and draws the grid and the feedback loop (`plots.plot_grid_model`).
@@ -377,6 +377,81 @@ existing result changed, so this is **not a deviation**.
   run, and cells were renumbered. Retraining on another CPU can differ in the last bits, and
   the freeze guard then raises. A full run with freshly trained weights in a separate copy gave
   byte-identical `results_test.md`, `hybrid_delta_test.csv`, `worked_cases.md` and `posthoc_no_rules.csv`.
+
+### D-19 — Weight freeze guard tolerates cross-machine float noise (2026-12-15, M7)
+**Problem.** On a second machine (same Python, torch 2.15.0, numpy, pandas,
+scikit-learn; same split, scaler and data SHA-256) the notebook stopped at
+M2: `baseline_mlp.pt is frozen and differs from the retrained weights`.
+`save_frozen_model` demanded bit-identical weights (`torch.equal`), and a
+different CPU's float32 kernels round differently. Measured on that machine:
+max |Δweight| = 8.9e-8 (baseline) and 1.3e-6 (tuned), max |Δp| = 1.2e-7 and
+8.9e-7. Final losses were identical to every logged digit. The thread count
+(1, 2, 4, 8) did not change this. A different seed moves weights by ~1e-1.
+A grader re-running the notebook would almost certainly hit the same error.
+
+**Change.** The guard now accepts a retrain if every weight is within
+`mlp.freeze_atol` = 1e-4 (absolute, `rtol` = 0; in `configs/default.yaml`).
+That is about 100× the noise seen and about 1000× smaller than a real change.
+On a match, the frozen weights are loaded back into the model, so every
+prediction is computed from exactly the frozen weights. The REQ-T2 trial-0
+weight check uses the same tolerance. Trial 0 must still reproduce the
+baseline's val macro-F1 exactly. Anything beyond tolerance still raises.
+Tests: noise is accepted and the frozen weights win, a 2×atol shift is
+refused, and a different seed is refused.
+
+**Verified on the second machine.** The full notebook ran. In all 15
+prediction files no `y_pred`, `action`, `final_label`, `reason` or fired-rule
+value changed. Only `p_unstable` moved, by at most 7.7e-7, because inference
+with the same weights also rounds differently on another CPU. The closest
+`p` to any hybrid threshold (0.20 / 0.50 / 0.80) is 7.7e-6, about 10× that
+noise, so no decision can flip. Every results table, the stacked-outcome
+figure and every report number came out unchanged. Loss logs, the loss-curve
+PNG, runtimes and the recorded Python patch version (3.12.15 vs 3.12.13)
+differed only by noise; the committed originals were kept.
+
+**Scope.** No frozen artefact, rule, threshold or test-set number changed,
+so this is **not a deviation**. On a machine that is not the original, the
+regenerated `p_unstable` values and per-epoch loss logs can differ in the
+last float digits. They are not frozen results.
+
+### D-20 — One shared figure palette: petrol / terracotta (2026-12-15, M7)
+Presentation only, so this is **not a deviation**: no data, model or number
+changed. The stock blue/orange gave way to one palette defined once at the top
+of `plots.py` and used by all seven figures:
+- **Petrol `#00809e`** = slot 1 (stable / train / correct) and **terracotta
+  `#c4562f`** = slot 2 (unstable / validation / incorrect). The roles are the
+  same in every figure.
+- **Stone `#cfc8bd`** = review (no decision), a neutral rather than a third hue.
+- **Single-hue terracotta ramp** for the unstable-rate heat maps.
+- Warm charcoal inks for text, white labels inside the two fills.
+
+Checked with the dataviz palette validator: OKLCH lightness 0.43–0.78 and
+chroma ≥ 0.10 for both hues (darker teals fall below the chroma floor and read
+grey), red-green CVD ΔE 15.7 (target ≥ 8), normal-vision ΔE 25.5, ≥ 3:1 against
+white, and white in-fill labels ≥ 4.4:1. The ramp is monotone in lightness with
+one hue; its lightest step is pale against white, acceptable for a labelled heat
+map with a colour bar. Histogram fill opacity was lowered from 0.25 to 0.14, so
+the class overlap reads as a light neutral instead of a muddy mix; the outlines
+carry the classes. The notebook was re-executed with `CUDA_VISIBLE_DEVICES=`
+so an unrelated PyTorch GPU warning (with a local path) is not saved in it.
+
+### D-21 — Slim submission zip without README.md and DECISIONS.md (2026-12-15, M7)
+The submitted zip holds `report.pdf`, the executed notebook, `src/`, `configs/`,
+`requirements.txt`, `data/processed/`, `outputs/models/` and `outputs/figures/`.
+`README.md`, `docs/` (this file included), `tests/` and the agent files stay in
+the repository only. So that nothing in the zip points to a missing file:
+- the report's §3.4 and appendix and the notebook's intro cell no longer cite
+  `README.md` or this log, and the run steps and dataset URL are given in place;
+- code, config and `requirements.txt` comments no longer cite decision IDs or
+  spec files, and state the reason directly instead.
+
+Report §3.4 now also says trial 0's weights match the frozen baseline "up to
+float32 rounding", in line with D-19. Prose only: no number changed.
+
+The `REQ-xx` IDs are defined in `PROJECT_BRIEF.md`, which is not in the zip, so
+the report's requirement map now has a middle column that paraphrases each
+requirement of the course brief. A test checks that every entry has a
+description and contains no character that would break the table.
 
 ## Answers to open questions
 

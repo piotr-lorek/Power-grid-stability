@@ -67,7 +67,7 @@ def train_from_config(X_train, y_train, X_val, y_val, mlp_cfg: MLPConfig, seed: 
                       hidden: int | None = None, lr: float | None = None) -> TrainResult:
     """Train with the lab settings from config; ``hidden``/``lr`` override for tuning."""
     if mlp_cfg.batch_size is not None or mlp_cfg.early_stopping:
-        raise ValueError("only the lab set-up (full batch, no early stopping) is supported (D-08)")
+        raise ValueError("only the lab set-up (full batch, no early stopping) is supported")
     return train_mlp(X_train, y_train, X_val, y_val,
                      hidden=mlp_cfg.hidden_width if hidden is None else hidden,
                      lr=mlp_cfg.learning_rate if lr is None else lr,
@@ -88,15 +88,25 @@ def predict_label(p: np.ndarray, threshold: float) -> np.ndarray:
 
 # --- Persistence with a freeze guard -----------------------------------------
 
-def save_frozen_model(model: MLP, path: str | Path) -> None:
-    """Save weights once. If a file exists, the new weights must be identical."""
+def weights_match(a: dict[str, torch.Tensor], b: dict[str, torch.Tensor], atol: float) -> bool:
+    """True if both state dicts have the same keys and shapes and every weight is within ``atol``."""
+    return a.keys() == b.keys() and all(
+        a[k].shape == b[k].shape and torch.allclose(a[k], b[k], rtol=0.0, atol=atol) for k in a)
+
+
+def save_frozen_model(model: MLP, path: str | Path, atol: float) -> None:
+    """Save weights once. If a file exists, the retrained weights must match it within ``atol``.
+
+    A match on another machine differs only by float32 rounding noise. The frozen
+    weights are then loaded into ``model``, so every later prediction uses exactly them.
+    """
     path = Path(path)
     state = model.state_dict()
     if path.exists():
         saved = torch.load(path, weights_only=True)
-        same = saved.keys() == state.keys() and all(torch.equal(saved[k], state[k]) for k in state)
-        if not same:
+        if not weights_match(saved, state, atol):
             raise RuntimeError(f"{path} is frozen and differs from the retrained weights")
+        model.load_state_dict(saved)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(state, path)

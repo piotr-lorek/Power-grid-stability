@@ -151,11 +151,11 @@ Grid search over hidden width (16 / 32) × learning rate
 (0.001 / 0.01), 4 configurations. The brief suggests a
 third axis, batch sizes 32 / 64, for 8 configurations. The lab MLP trains full batch (one optimizer step per
 epoch on all training rows), so batch size is not a setting of the lab protocol. To keep every trial
-identical to the lab, that axis was dropped and every trial is full batch (decision Q6 in
-`docs/DECISIONS.md`). Every trial uses the
+identical to the lab, that axis was dropped and every trial is full batch (a choice made before tuning started). Every trial uses the
 same split and inputs, Adam, the lab's full-batch 200-epoch protocol without early
 stopping, and is re-seeded with 42. Trial 0 is the baseline configuration and reproduces it
-exactly (asserted: same weights, same validation macro-F1). Selection: highest validation macro-F1 at
+exactly (asserted: identical validation macro-F1, and weights equal to the frozen baseline up to
+float32 rounding). Selection: highest validation macro-F1 at
 threshold 0.50, rounded to 4 decimals; ties go to the smaller width,
 then the lower trial number.
 
@@ -325,44 +325,50 @@ between a confident MLP and the rules, which are the cases a human should look a
 
 ## Appendix: reproduction and requirement map
 
-- Code and outputs: the submitted repository zip; notebook `notebooks/grid_stability_hybrid.ipynb`.
-- Run: see `README.md` (Quickstart). Seed 42. Python 3.12.13, torch 2.15.0+cu132,
+- Code and outputs: the submitted zip (library `src/gridhybrid/`, settings `configs/default.yaml`, frozen
+  artefacts in `data/processed/` and `outputs/models/`); notebook `notebooks/grid_stability_hybrid.ipynb`.
+- Run: `pip install -r requirements.txt`, download the UCI zip
+  (https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip), put
+  `Data_for_UCI_named.csv` in `data/raw/`, then execute the notebook top to bottom. Seed 42. Python 3.12.13, torch 2.15.0+cu132,
   numpy 2.5.4, pandas 3.1.0, scikit-learn 1.9.1.
-- Decisions and their reasons: `docs/DECISIONS.md`. No deviations after the test set was scored.
+- Each design decision is stated with its reason in the section where it applies. No rule, threshold or
+  hyperparameter was changed after the test set was scored.
 
-| Requirement | Where |
-|---|---|
-| REQ-P1 | §2 Data (original UCI file, SHA-256) |
-| REQ-P2 | §2 Data (label) |
-| REQ-P3 | §2 Data (inputs) |
-| REQ-P4 | §2 Data (excluded columns) |
-| REQ-P5 | §2 Data (duplicate / permutation check) |
-| REQ-P6 | §3.2 Expert system (directions, derived features) |
-| REQ-P7 | §4 Results (Table 1, unstable missed) |
-| REQ-D1 | §2 Data (row, label, source, columns, units) |
-| REQ-D2 | §2 Data (split table) |
-| REQ-D3 | §2 Data (train-only scaler, quantiles; no balancing) |
-| REQ-D4 | §2 Data (scaled vs original units, seed, prediction time, exclusions) |
-| REQ-M1 | §3.1 Baseline MLP |
-| REQ-M2 | §3.1 Baseline MLP (P(unstable) kept for every case) |
-| REQ-M3 | §3.1 Baseline MLP, Figure 1 |
-| REQ-E1 | §3.2 Facts and thresholds |
-| REQ-E2 | §3.2 Rule list |
-| REQ-E3 | §3.2 Working memory and inference |
-| REQ-E4 | §3.2 Conflict resolution |
-| REQ-E5 | §3.2 Recorded outputs; §5 traces |
-| REQ-H1 | §3.3 Hybrid decision table |
-| REQ-H2 | §3.3 Recorded outputs |
-| REQ-T1 | §3.4 Tuning (grid) |
-| REQ-T2 | §3.4 Comparability |
-| REQ-T3 | §3.4 Selection |
-| REQ-T4 | §3.4 / §4 (same split, rules, thresholds) |
-| REQ-T5 | §4 Baseline → tuned hybrid |
-| REQ-V1 | §4 Table 1 |
-| REQ-V2 | §4 Table 1 (coverage, accuracy on decided) |
-| REQ-V3 | §4 Table 1 (recall*, positive breakdown) |
-| REQ-R1 | This report + notebooks/grid_stability_hybrid.ipynb |
-| REQ-R2 | §2, §3 |
-| REQ-R3 | §4 Table 1, Figures 1–2 |
-| REQ-R4 | §5 Worked cases |
-| REQ-R5 | §3.4, §6 |
+Requirement map: each ID numbers one requirement of the course brief, paraphrased in the middle column.
+
+| ID | Requirement (course brief) | Where in this report |
+|---|---|---|
+| REQ-P1 | Use the original UCI simulation table | §2 Data (original UCI file, SHA-256) |
+| REQ-P2 | Label: unstable = 1, from `stabf` | §2 Data (label) |
+| REQ-P3 | Inputs `tau1–tau4`, `g1–g4`, `p2–p4` | §2 Data (inputs) |
+| REQ-P4 | Remove `stab`: its sign gives the label | §2 Data (excluded columns) |
+| REQ-P5 | No symmetry-augmented copies, or group them before splitting | §2 Data (duplicate / permutation check) |
+| REQ-P6 | Slow + sensitive consumer rule; derive mean or max reaction time; test directions on training data | §3.2 Expert system (directions, derived features) |
+| REQ-P7 | Report unstable cases missed | §4 Results (Table 1, unstable missed) |
+| REQ-D1 | Define the row, label, positive class, source, columns and units | §2 Data (row, label, source, columns, units) |
+| REQ-D2 | About 60/20/20 split; publish sizes and class counts | §2 Data (split table) |
+| REQ-D3 | Fit scaling, quantiles and any balancing on training data only | §2 Data (train-only scaler, quantiles; no balancing) |
+| REQ-D4 | Scaled inputs for the MLP, original units for the rules; record seed, prediction time, exclusions | §2 Data (scaled vs original units, seed, prediction time, exclusions) |
+| REQ-M1 | Reuse the lab MLP | §3.1 Baseline MLP |
+| REQ-M2 | One label plus P(class 1) for every case | §3.1 Baseline MLP (P(unstable) kept for every case) |
+| REQ-M3 | Log training and validation loss per epoch; record the settings used | §3.1 Baseline MLP, Figure 1 |
+| REQ-E1 | Named LOW / HIGH facts with an undecided middle interval | §3.2 Facts and thresholds |
+| REQ-E2 | IF-THEN rules returning 0, 1 or uncertain; each class supported by a rule | §3.2 Rule list |
+| REQ-E3 | Working memory per row; evaluate every rule | §3.2 Working memory and inference |
+| REQ-E4 | One class supported: return it; none or both: uncertain | §3.2 Conflict resolution |
+| REQ-E5 | Save fired rule IDs, feature values and conflict status | §3.2 Recorded outputs; §5 traces |
+| REQ-H1 | Apply the fixed course hybrid decision policy | §3.3 Hybrid decision table |
+| REQ-H2 | Save the final label or review decision and its reason | §3.3 Recorded outputs |
+| REQ-T1 | Grid or random search from the tuning lab | §3.4 Tuning (grid) |
+| REQ-T2 | Comparable trials including the baseline configuration; log every trial | §3.4 Comparability |
+| REQ-T3 | Select on validation macro-F1 at 0.50; fixed tie-breaks; freeze the winner | §3.4 Selection |
+| REQ-T4 | Same split, rules and thresholds; tuned MLP alone and in the same hybrid | §3.4 / §4 (same split, rules, thresholds) |
+| REQ-T5 | Note how tuning changes the number of hybrid reviews | §4 Baseline → tuned hybrid |
+| REQ-V1 | Five-row results table on identical held-out cases | §4 Table 1 |
+| REQ-V2 | Coverage = decided / total; accuracy on decided cases | §4 Table 1 (coverage, accuracy on decided) |
+| REQ-V3 | Recall* with reviewed positives kept in the denominator | §4 Table 1 (recall*, positive breakdown) |
+| REQ-R1 | Short report plus a runnable notebook | This report + notebooks/grid_stability_hybrid.ipynb |
+| REQ-R2 | Data and system description | §2, §3 |
+| REQ-R3 | One results table and two figures | §4 Table 1, Figures 1–2 |
+| REQ-R4 | Two worked cases: an agreement and a disagreement or uncertainty | §5 Worked cases |
+| REQ-R5 | Tuning search space, scores and selection; one benefit and one failure | §3.4, §6 |

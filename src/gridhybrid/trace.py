@@ -1,4 +1,4 @@
-"""Deterministic worked-case selection and traces (REQ-R4, HYBRID_AND_EVALUATION.md §5).
+"""Deterministic worked-case selection and traces (REQ-R4).
 
 Cases are selected from the *baseline* hybrid on test, then also shown under the
 tuned hybrid.
