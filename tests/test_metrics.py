@@ -2,7 +2,7 @@
 
 import pytest
 
-from gridhybrid.metrics import UNDEFINED, metrics_table, system_metrics
+from gridhybrid.metrics import UNDEFINED, as_decision, metrics_table, system_metrics
 
 Y = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]
 #    ok ok ok rv miss rv ok FA rv ok
@@ -43,3 +43,15 @@ def test_metrics_table_requires_same_n():
         metrics_table({"a": (Y, HYB), "b": (Y[:5], HYB[:5])})
     t = metrics_table({"a": (Y, HYB), "b": (Y, ["review"] * 10)})
     assert ((t["decided"] + t["reviews"]) == 10).all()
+
+
+@pytest.mark.parametrize(("value", "expected"), [(0, 0), (1, 1), ("0", 0), (" 1 ", 1), ("review", None),
+                                                 ("uncertain", None)])
+def test_as_decision_accepts_only_the_four_text_labels_and_numbers(value, expected):
+    assert as_decision(value) == expected
+
+
+@pytest.mark.parametrize("value", ["1.0", "maybe", "Review", "", "2", 2])
+def test_as_decision_rejects_unknown_labels(value):
+    with pytest.raises(ValueError):
+        as_decision(value)
