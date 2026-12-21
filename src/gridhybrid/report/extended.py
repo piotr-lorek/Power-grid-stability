@@ -163,7 +163,8 @@ net, with no symmetry. Compared with it, using the symmetry cuts errors by {100 
 ({100 * b.acc(PLAIN):.1f} % to {100 * b.acc(SYM):.1f} % accuracy; paired difference {_ms(ps['mean'], ps['sd'])}) on
 {int(ps['wins'])} of {int(ps['n'])} splits. Over the tuned course-protocol MLP ({100 * b.acc(TUNED):.1f} %) the full
 gain is {_pts(b.gain_total)} points: {_pts(b.gain_training)} come from better training and size
-(plain MLP over tuned MLP, {int(pt['wins'])} of {int(pt['n'])} splits) and {_pts(b.gain_symmetry)} from the symmetry. The MLP trained on
+(plain MLP over tuned MLP, {int(pt['wins'])} of {int(pt['n'])} splits) and {_pts(b.gain_symmetry)} from the symmetry.
+The MLP trained on
 reordered copies gets close ({100 * b.acc(AUG):.1f} %), and the symmetric net is ahead of it on {int(pg['wins'])} of
 {int(pg['n'])} splits. The credit goes to using the symmetry, not to one architecture.
 {_fig(b, 'bench_model_comparison.png', 4, 'Test accuracy per model, mean ± sd over splits (the axis starts at 78 %).')}

@@ -378,7 +378,8 @@ net, with no symmetry. Compared with it, using the symmetry cuts errors by 43 %
 (95.5 % to 97.4 % accuracy; paired difference 0.0192 ± 0.0042) on
 10 of 10 splits. Over the tuned course-protocol MLP (94.3 %) the full
 gain is 3.1 points: 1.2 come from better training and size
-(plain MLP over tuned MLP, 10 of 10 splits) and 1.9 from the symmetry. The MLP trained on
+(plain MLP over tuned MLP, 10 of 10 splits) and 1.9 from the symmetry.
+The MLP trained on
 reordered copies gets close (97.0 %), and the symmetric net is ahead of it on 8 of
 10 splits. The credit goes to using the symmetry, not to one architecture.
 
