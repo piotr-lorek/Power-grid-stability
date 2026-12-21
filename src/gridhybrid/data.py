@@ -47,6 +47,9 @@ def validate_raw(df: pd.DataFrame, cfg: Config) -> None:
 
 def load_raw(path: str | Path, cfg: Config) -> pd.DataFrame:
     """Read the raw CSV, validate it and add ``row_id`` (original 0-based index)."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"dataset not found: {path}. Fetch it with: python -m gridhybrid.download")
     df = pd.read_csv(path)
     assert len(df) == cfg.data.expected_n_rows, f"expected {cfg.data.expected_n_rows} rows, got {len(df)}"
     validate_raw(df, cfg)

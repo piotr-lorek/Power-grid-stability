@@ -9,6 +9,14 @@ paths:
   outputs_dir: outputs
   report_dir: report
 
+# --- Dataset download (python -m gridhybrid.download) -----------------------
+download:
+  url: https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip
+  member: Data_for_UCI_named.csv    # the only file taken from the zip
+  sha256: 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83
+  timeout_s: 60
+  max_bytes: 50000000               # refuse larger zips and members
+
 # --- Data -------------------------------------------------------------------
 data:
   expected_n_rows: 10000

@@ -97,7 +97,7 @@ def test_save_frozen_model_refuses_different_weights(tmp_path):
     save_frozen_model(a, path, ATOL)
     save_frozen_model(a, path, ATOL)     # identical: no-op
     torch.manual_seed(1)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="--output-dir"):
         save_frozen_model(MLP(15, 16), path, ATOL)   # another seed: a real change
 
 

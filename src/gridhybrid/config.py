@@ -28,6 +28,15 @@ class PathsConfig:
 
 
 @dataclass(frozen=True)
+class DownloadConfig:
+    url: str
+    member: str
+    sha256: str
+    timeout_s: float
+    max_bytes: int
+
+
+@dataclass(frozen=True)
 class DataConfig:
     expected_n_rows: int
     expected_columns: tuple[str, ...]
@@ -144,6 +153,7 @@ class HybridConfig:
 class Config:
     seed: int
     paths: PathsConfig
+    download: DownloadConfig
     data: DataConfig
     split: SplitConfig
     features: FeaturesConfig
@@ -183,6 +193,9 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
             report_dir=output_dir / "report",
         )
         figures_dir = paths.outputs_dir / "figures"
+    dl = raw["download"]
+    download = DownloadConfig(url=dl["url"], member=dl["member"], sha256=dl["sha256"].lower(),
+                              timeout_s=float(dl["timeout_s"]), max_bytes=int(dl["max_bytes"]))
     d = raw["data"]
     data = DataConfig(
         expected_n_rows=int(d["expected_n_rows"]),
@@ -262,6 +275,7 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
     return Config(
         seed=int(raw["seed"]),
         paths=paths,
+        download=download,
         data=data,
         split=split,
         features=features,

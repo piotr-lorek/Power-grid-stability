@@ -305,7 +305,7 @@ def posthoc_stab(cfg: Config, outputs: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
     stab is never an input; this only asks whether errors sit near the stability boundary.
     """
-    raw = pd.read_csv(cfg.paths.raw_csv)
+    raw = data.load_raw(cfg.paths.raw_csv, cfg)
     abs_stab = raw["stab"].abs()
     rows = []
     for name, label, col in metrics.SYSTEMS:
