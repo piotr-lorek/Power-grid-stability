@@ -31,6 +31,14 @@ models,tuned_mlp,ece,0.011428716920583209,0.0030219458641405203,10,,,
 models,tuned_mlp,n_missed,53.3,9.068259663978163,10,,,
 models,tuned_mlp,false_alarms,59.9,10.58772874605314,10,,,
 models,tuned_mlp,flip_rate,0.09725,0.00966738503077918,10,,,
+models,plain_mlp,accuracy,0.9551000000000001,0.006145459028149693,10,,,
+models,plain_mlp,macro_f1,0.9513895168429437,0.006573074023323265,10,,,
+models,plain_mlp,roc_auc,0.9921925063648487,0.001995122569445366,10,,,
+models,plain_mlp,brier,0.033672747206892076,0.005386866554749196,10,,,
+models,plain_mlp,ece,0.01847707175683347,0.006835040545709358,10,,,
+models,plain_mlp,n_missed,44.4,11.442610424782158,10,,,
+models,plain_mlp,false_alarms,45.4,7.820201759261429,10,,,
+models,plain_mlp,flip_rate,0.10170000000000001,0.01253927164285603,10,,,
 models,augmented_mlp,accuracy,0.97005,0.004969071006402158,10,,,
 models,augmented_mlp,macro_f1,0.9676194810197243,0.005348053535966675,10,,,
 models,augmented_mlp,roc_auc,0.9965884194392005,0.0008641542662994192,10,,,
@@ -139,6 +147,27 @@ paired,symmetric_net vs augmented_mlp,brier,-0.003069932667523559,0.001967308932
 paired,symmetric_net vs augmented_mlp,ece,-0.0003302351920540151,0.0051414212574402,10,6,0,4
 paired,symmetric_net vs augmented_mlp,n_missed,-5.3,8.327331171776734,10,9,0,1
 paired,symmetric_net vs augmented_mlp,false_alarms,-3.2,7.083627444874397,10,7,1,2
+paired,symmetric_net vs plain_mlp,accuracy,0.019200000000000016,0.0041779846284489336,10,10,0,0
+paired,symmetric_net vs plain_mlp,macro_f1,0.020810260559332504,0.0044370731653118715,10,10,0,0
+paired,symmetric_net vs plain_mlp,roc_auc,0.005195091272796548,0.0012431313102553665,10,10,0,0
+paired,symmetric_net vs plain_mlp,brier,-0.01457655977371716,0.003287485440601499,10,10,0,0
+paired,symmetric_net vs plain_mlp,ece,-0.007615518434397947,0.006004917910568057,10,9,0,1
+paired,symmetric_net vs plain_mlp,n_missed,-17.8,12.479316220584096,10,9,0,1
+paired,symmetric_net vs plain_mlp,false_alarms,-20.6,10.123679612121714,10,10,0,0
+paired,augmented_mlp vs plain_mlp,accuracy,0.014950000000000019,0.002431848862262814,10,10,0,0
+paired,augmented_mlp vs plain_mlp,macro_f1,0.01622996417678062,0.0026194517429912532,10,10,0,0
+paired,augmented_mlp vs plain_mlp,roc_auc,0.004395913074351799,0.0012744965928163635,10,10,0,0
+paired,augmented_mlp vs plain_mlp,brier,-0.011506627106193597,0.0023819859263610158,10,10,0,0
+paired,augmented_mlp vs plain_mlp,ece,-0.007285283242343931,0.0038479861634087573,10,10,0,0
+paired,augmented_mlp vs plain_mlp,n_missed,-12.5,8.64420165325996,10,9,0,1
+paired,augmented_mlp vs plain_mlp,false_alarms,-17.4,7.411702458499891,10,10,0,0
+paired,plain_mlp vs tuned_mlp,accuracy,0.011699999999999999,0.005578729445153444,10,10,0,0
+paired,plain_mlp vs tuned_mlp,macro_f1,0.012785336115444168,0.006081273163262386,10,10,0,0
+paired,plain_mlp vs tuned_mlp,roc_auc,0.004125623495384456,0.0017909832182284164,10,10,0,0
+paired,plain_mlp vs tuned_mlp,brier,-0.0070370188001094595,0.0036366480747399943,10,10,0,0
+paired,plain_mlp vs tuned_mlp,ece,0.007048354836250261,0.007211842699823904,10,1,0,9
+paired,plain_mlp vs tuned_mlp,n_missed,-8.9,7.8662429264406635,10,9,0,1
+paired,plain_mlp vs tuned_mlp,false_alarms,-14.5,9.336309049440612,10,9,0,1
 paired,tuned_mlp/original: hybrid vs model alone at the same coverage,accuracy_decided,-0.0069011482152442905,0.0020390491667648266,10,0,0,10
 paired,tuned_mlp/delay_gain: hybrid vs model alone at the same coverage,accuracy_decided,-0.0026410335538429863,0.0016007403259118938,10,0,1,9
 paired,symmetric_net/original: hybrid vs model alone at the same coverage,accuracy_decided,-0.005489058494397636,0.0009817573964132711,10,0,0,10

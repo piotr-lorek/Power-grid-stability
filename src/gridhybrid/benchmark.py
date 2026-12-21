@@ -40,11 +40,12 @@ from gridhybrid.delay_gain import DelayGainRule, fit_delay_gain_rule
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
 from gridhybrid.expert.engine import ExpertSystem
-from gridhybrid.symmetric import consumer_permutations, fit_augmented_mlp, fit_symmetric
+from gridhybrid.symmetric import consumer_permutations, fit_augmented_mlp, fit_plain_mlp, fit_symmetric
 
 LOGREG, HGB = "logistic_regression", "hist_gradient_boosting"
 COURSE, TUNED, AUGMENTED, SYMMETRIC = "course_mlp", "tuned_mlp", "augmented_mlp", "symmetric_net"
-MODELS = (LOGREG, HGB, COURSE, TUNED, AUGMENTED, SYMMETRIC)
+PLAIN = "plain_mlp"          # control: same MLP and training protocol as the symmetric net, no symmetry
+MODELS = (LOGREG, HGB, COURSE, TUNED, PLAIN, AUGMENTED, SYMMETRIC)
 HYBRID_MODELS = (TUNED, SYMMETRIC)
 RISK_MODELS = (TUNED, SYMMETRIC, HGB)
 RULE_SETS = ("none", "original", "delay_gain")
@@ -167,6 +168,8 @@ def fit_split(cfg: Config, train_tbl: pd.DataFrame, val_tbl: pd.DataFrame, seed:
                                     hidden=b.tuned_hidden_width, lr=b.tuned_learning_rate)
     proba[TUNED] = _mlp15(tuned.model, scaler, cfg)
 
+    plain = fit_plain_mlp(Xtr, ytr, Xva, yva, raw_cols, cfg.extended.plain_mlp, seed)
+    proba[PLAIN] = plain.predict_proba
     aug = fit_augmented_mlp(Xtr, ytr, Xva, yva, raw_cols, cfg.extended.augmented_mlp, seed)
     proba[AUGMENTED] = aug.predict_proba
     sym = fit_symmetric(Xtr, ytr, Xva, yva, raw_cols, cfg.extended.symmetric, seed)
@@ -350,11 +353,13 @@ def summarise(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         add("importance", "symmetric_net", group, g["accuracy_drop"])
 
     by_seed = models.set_index(["model", "seed"])
-    for other in (TUNED, AUGMENTED):
+    # symmetric vs the others; augmented vs plain (the copies); plain vs tuned (training and size, no symmetry)
+    for first, other in ((SYMMETRIC, TUNED), (SYMMETRIC, AUGMENTED), (SYMMETRIC, PLAIN), (AUGMENTED, PLAIN),
+                         (PLAIN, TUNED)):
         for metric in models.columns[2:]:
             if metric == "flip_rate":
                 continue
-            rows.append(_paired("paired", f"{SYMMETRIC} vs {other}", metric, by_seed.loc[SYMMETRIC][metric],
+            rows.append(_paired("paired", f"{first} vs {other}", metric, by_seed.loc[first][metric],
                                 by_seed.loc[other][metric], metric in LOWER_IS_BETTER))
     # rule set "none" is the same cases as the model alone by construction, so it is not compared
     with_rules = ab[ab["model"].isin(HYBRID_MODELS) & (ab["rule_set"] != "none")]

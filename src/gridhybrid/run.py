@@ -1,26 +1,28 @@
 """CLI mirror of the notebook: ``python -m gridhybrid.run --stage data|eda|...|all``.
 
 ``--stage all`` also writes the report. ``--stage benchmark`` (not part of ``all``) runs the multi-seed
-benchmark. ``--output-dir DIR`` keeps a rerun out of the frozen folders."""
+benchmark. ``--stage benchmark-figures`` (also not part of ``all``) redraws the benchmark figures from the
+saved ``outputs/benchmark/*.csv`` without retraining. ``--output-dir DIR`` keeps a rerun out of the frozen folders."""
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
 import json
+import sys
 from dataclasses import dataclass
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import torch
 
-from gridhybrid import benchmark, data, eda, features, hybrid, metrics, plots, trace, train, tuning
+from gridhybrid import benchmark, benchmark_plots, data, eda, features, hybrid, metrics, plots, trace, train, tuning
 from gridhybrid.config import Config, load_config, set_seeds
 from gridhybrid.constants import FROZEN_HINT, UNCERTAIN
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
 from gridhybrid.expert.engine import ExpertSystem
-from gridhybrid.report import write_report
+from gridhybrid.report import ClaimCheckError, write_report
 
 
 @dataclass
@@ -476,15 +478,25 @@ def _print_evaluation(cfg: Config, result: DataStageResult) -> None:
     plt.close("all")
 
 
-def _print_report(cfg: Config) -> None:
-    print(f"\nReport written to {write_report(cfg)}")
+def _print_report(cfg: Config, default_folder: bool = True) -> None:
+    """Write the report. A failed claim check is an error for the default folder and a warning otherwise."""
+    try:
+        path = write_report(cfg)
+    except ClaimCheckError as err:
+        if default_folder:
+            raise SystemExit(f"error: {err}") from None
+        print(f"\nwarning: {err}", file=sys.stderr)
+        return
+    print(f"\nReport written to {path}")
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", default="all",
+                        help="benchmark runs the multi-seed benchmark; benchmark-figures redraws its figures "
+                             "from the saved CSVs; all runs the original pipeline and the report",
                         choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "benchmark",
-                                 "all"])
+                                 "benchmark-figures", "all"])
     parser.add_argument("--workers", type=int, default=None,
                         help="parallel seeds for --stage benchmark (default: benchmark.workers in the config)")
     parser.add_argument("--config", default=None, help="YAML settings (default: configs/default.yaml)")
@@ -513,8 +525,12 @@ def main(argv: list[str] | None = None) -> None:
     if stage == "benchmark":
         benchmark.run_benchmark(cfg, args.workers)
         print(f"\nBenchmark written to {cfg.paths.outputs_dir / 'benchmark'}")
+    if stage == "benchmark-figures":
+        train = result.table[result.table["split"] == "train"]
+        paths = benchmark_plots.draw_all(cfg, train)
+        print(f"\nBenchmark figures written: {', '.join(p.name for p in paths)}")
     if stage == "all":
-        _print_report(cfg)
+        _print_report(cfg, default_folder=args.output_dir is None)
 
 
 if __name__ == "__main__":

@@ -105,5 +105,11 @@ def test_coverage_accuracy_draws_five_systems_and_two_open_markers(pipeline, tmp
     no_rules = metrics.no_rules_table(outputs, cfg.hybrid)
     fig = plots.plot_coverage_accuracy(results, no_rules, cfg)
     assert len(fig.axes) == 1
-    assert sum(len(c.get_offsets()) for c in fig.axes[0].collections) == 7
+    offsets = np.vstack([c.get_offsets() for c in fig.axes[0].collections if len(c.get_offsets())])
+    assert len(offsets) == 7
+    expected = [(100 * r["coverage"], 100 * r["accuracy_decided"]) for _, r in results.iterrows()]
+    expected += [(100 * r["coverage"], 100 * r["accuracy_decided"])
+                 for _, r in no_rules[no_rules["label"].str.contains("no rules")].iterrows()]
+    # x is coverage and y is accuracy (a swap would break this), in percent
+    assert sorted(map(tuple, np.round(offsets, 6))) == sorted(map(tuple, np.round(expected, 6)))
     assert (tmp_path / "coverage_accuracy.png").stat().st_size > 1000

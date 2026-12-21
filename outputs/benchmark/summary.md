@@ -10,6 +10,7 @@ Seeds 43 to 52. Each seed has its own stratified 60/20/20 split, every model is 
 | hist_gradient_boosting | 0.9404 ± 0.0053 | 0.9350 ± 0.0058 | 0.9878 ± 0.0017 | 0.0426 ± 0.0031 | 0.0149 ± 0.0046 | 48.2 ± 7.1 | 71.0 ± 7.2 | 0.1265 ± 0.0057 |
 | course_mlp | 0.8153 ± 0.0113 | 0.7974 ± 0.0133 | 0.8899 ± 0.0077 | 0.1292 ± 0.0040 | 0.0509 ± 0.0134 | 164.8 ± 16.8 | 204.7 ± 23.2 | 0.0977 ± 0.0121 |
 | tuned_mlp | 0.9434 ± 0.0080 | 0.9386 ± 0.0087 | 0.9881 ± 0.0026 | 0.0407 ± 0.0046 | 0.0114 ± 0.0030 | 53.3 ± 9.1 | 59.9 ± 10.6 | 0.0973 ± 0.0097 |
+| plain_mlp | 0.9551 ± 0.0061 | 0.9514 ± 0.0066 | 0.9922 ± 0.0020 | 0.0337 ± 0.0054 | 0.0185 ± 0.0068 | 44.4 ± 11.4 | 45.4 ± 7.8 | 0.1017 ± 0.0125 |
 | augmented_mlp | 0.9700 ± 0.0050 | 0.9676 ± 0.0053 | 0.9966 ± 0.0009 | 0.0222 ± 0.0033 | 0.0112 ± 0.0047 | 31.9 ± 8.7 | 28.0 ± 7.3 | 0.0596 ± 0.0089 |
 | symmetric_net | 0.9743 ± 0.0043 | 0.9722 ± 0.0046 | 0.9974 ± 0.0008 | 0.0191 ± 0.0032 | 0.0109 ± 0.0030 | 26.6 ± 11.1 | 24.8 ± 8.5 | 0.0000 ± 0.0000 |
 
@@ -33,6 +34,27 @@ Wins are seeds where the first system is strictly better (lower for brier, ece a
 | symmetric_net vs augmented_mlp | ece | -0.0003 ± 0.0051 | 6 of 10 | 0 | 4 |
 | symmetric_net vs augmented_mlp | n_missed | -5.3 ± 8.3 | 9 of 10 | 0 | 1 |
 | symmetric_net vs augmented_mlp | false_alarms | -3.2 ± 7.1 | 7 of 10 | 1 | 2 |
+| symmetric_net vs plain_mlp | accuracy | 0.0192 ± 0.0042 | 10 of 10 | 0 | 0 |
+| symmetric_net vs plain_mlp | macro_f1 | 0.0208 ± 0.0044 | 10 of 10 | 0 | 0 |
+| symmetric_net vs plain_mlp | roc_auc | 0.0052 ± 0.0012 | 10 of 10 | 0 | 0 |
+| symmetric_net vs plain_mlp | brier | -0.0146 ± 0.0033 | 10 of 10 | 0 | 0 |
+| symmetric_net vs plain_mlp | ece | -0.0076 ± 0.0060 | 9 of 10 | 0 | 1 |
+| symmetric_net vs plain_mlp | n_missed | -17.8 ± 12.5 | 9 of 10 | 0 | 1 |
+| symmetric_net vs plain_mlp | false_alarms | -20.6 ± 10.1 | 10 of 10 | 0 | 0 |
+| augmented_mlp vs plain_mlp | accuracy | 0.0150 ± 0.0024 | 10 of 10 | 0 | 0 |
+| augmented_mlp vs plain_mlp | macro_f1 | 0.0162 ± 0.0026 | 10 of 10 | 0 | 0 |
+| augmented_mlp vs plain_mlp | roc_auc | 0.0044 ± 0.0013 | 10 of 10 | 0 | 0 |
+| augmented_mlp vs plain_mlp | brier | -0.0115 ± 0.0024 | 10 of 10 | 0 | 0 |
+| augmented_mlp vs plain_mlp | ece | -0.0073 ± 0.0038 | 10 of 10 | 0 | 0 |
+| augmented_mlp vs plain_mlp | n_missed | -12.5 ± 8.6 | 9 of 10 | 0 | 1 |
+| augmented_mlp vs plain_mlp | false_alarms | -17.4 ± 7.4 | 10 of 10 | 0 | 0 |
+| plain_mlp vs tuned_mlp | accuracy | 0.0117 ± 0.0056 | 10 of 10 | 0 | 0 |
+| plain_mlp vs tuned_mlp | macro_f1 | 0.0128 ± 0.0061 | 10 of 10 | 0 | 0 |
+| plain_mlp vs tuned_mlp | roc_auc | 0.0041 ± 0.0018 | 10 of 10 | 0 | 0 |
+| plain_mlp vs tuned_mlp | brier | -0.0070 ± 0.0036 | 10 of 10 | 0 | 0 |
+| plain_mlp vs tuned_mlp | ece | 0.0070 ± 0.0072 | 1 of 10 | 0 | 9 |
+| plain_mlp vs tuned_mlp | n_missed | -8.9 ± 7.9 | 9 of 10 | 0 | 1 |
+| plain_mlp vs tuned_mlp | false_alarms | -14.5 ± 9.3 | 9 of 10 | 0 | 1 |
 | tuned_mlp/original: hybrid vs model alone at the same coverage | accuracy_decided | -0.0069 ± 0.0020 | 0 of 10 | 0 | 10 |
 | tuned_mlp/delay_gain: hybrid vs model alone at the same coverage | accuracy_decided | -0.0026 ± 0.0016 | 0 of 10 | 1 | 9 |
 | symmetric_net/original: hybrid vs model alone at the same coverage | accuracy_decided | -0.0055 ± 0.0010 | 0 of 10 | 0 | 10 |

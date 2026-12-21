@@ -169,6 +169,11 @@ class AugmentedMLPConfig(TrainingConfig):
 
 
 @dataclass(frozen=True)
+class PlainMLPConfig(TrainingConfig):
+    hidden: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class DelayGainConfig:
     quantile_unstable: float
     stable_quantile_start: float
@@ -187,6 +192,7 @@ class DelayGainConfig:
 class ExtendedConfig:
     symmetric: SymmetricConfig
     augmented_mlp: AugmentedMLPConfig
+    plain_mlp: PlainMLPConfig
     delay_gain: DelayGainConfig
 
 
@@ -342,7 +348,7 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
         confident_low=float(h["confident_low"]),
     )
     x = raw["extended"]
-    sym, aug, dg = x["symmetric"], x["augmented_mlp"], x["delay_gain"]
+    sym, aug, plain, dg = x["symmetric"], x["augmented_mlp"], x["plain_mlp"], x["delay_gain"]
     extended = ExtendedConfig(
         symmetric=SymmetricConfig(
             learning_rate=float(sym["learning_rate"]), batch_size=int(sym["batch_size"]),
@@ -351,6 +357,10 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
             learning_rate=float(aug["learning_rate"]), batch_size=int(aug["batch_size"]),
             max_epochs=int(aug["max_epochs"]), patience=int(aug["patience"]),
             hidden=tuple(int(w) for w in aug["hidden"])),
+        plain_mlp=PlainMLPConfig(
+            learning_rate=float(plain["learning_rate"]), batch_size=int(plain["batch_size"]),
+            max_epochs=int(plain["max_epochs"]), patience=int(plain["patience"]),
+            hidden=tuple(int(w) for w in plain["hidden"])),
         delay_gain=DelayGainConfig(
             quantile_unstable=float(dg["quantile_unstable"]),
             stable_quantile_start=float(dg["stable_quantile_start"]),
@@ -404,7 +414,8 @@ def _validate(cfg: Config) -> None:
     if not 0.0 < h.confident_low < h.mlp_class_threshold < h.confident_high < 1.0:
         raise ValueError("hybrid thresholds must satisfy 0 < low < class < high < 1")
     x = cfg.extended
-    for name, t in (("symmetric", x.symmetric), ("augmented_mlp", x.augmented_mlp)):
+    for name, t in (("symmetric", x.symmetric), ("augmented_mlp", x.augmented_mlp),
+                    ("plain_mlp", x.plain_mlp)):
         if min(t.batch_size, t.max_epochs, t.patience) < 1 or t.learning_rate <= 0:
             raise ValueError(f"extended.{name}: batch size, epochs and patience must be >= 1, lr > 0")
     d = x.delay_gain

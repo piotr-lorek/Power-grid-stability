@@ -21,6 +21,8 @@ the number of reviews when a learned model (an MLP) is combined with physically 
 rules? Does tuning the MLP change how often the hybrid needs a human? And how much of the hybrid's
 gain comes from the rules, and how much from simply being allowed to abstain?
 
+**Extended study.** After the course work the project was extended with a multi-seed benchmark (section 7). Compared with an equally trained plain MLP, using the symmetry cuts errors by 43 % (95.5 % to 97.4 % accuracy) on all 10 splits.
+
 ## 2. Data
 
 **Source.** Arzamasov, V. (2018). *Electrical Grid Stability Simulated Data* [Dataset]. UCI Machine
@@ -142,7 +144,7 @@ The hybrid policy is fixed and is never tuned. With `mlp_pred = 1` iff p ≥ 0.5
 | uncertain | p ≥ 0.80 or p ≤ 0.20 | accept | `mlp_pred` | `expert_uncertain_mlp_confident` |
 | uncertain | 0.20 < p < 0.80 | review | review | `expert_uncertain_mlp_unsure` |
 
-Each case's final label or review decision and its reason are saved. The same function, rules and
+Each case's final label or review decision and its reason are saved (`fired_rules` is empty where no rule fires). The same function, rules and
 thresholds serve both hybrids.
 
 ### 3.4 Tuning
@@ -280,8 +282,8 @@ On the test set the MLP with a review band and no rules is more accurate on the 
 
 On validation the tuned systems are level (0.9844 for the hybrid, 0.9835 without rules), and the baseline without rules is again more accurate (0.9536 vs 0.9331). With one seed, small gaps may be chance.
 
-The rules do something else: they give a readable reason for every accepted decision, and they flag the cases
-where physical reasoning and the MLP disagree. That flag is not free. In 52 of the tuned hybrid's
+The rules do something else: where a rule fires (29.9 % of the test cases) they give a readable reason for the decision, and they flag the cases
+where physical reasoning and the MLP disagree. Where no rule fires, the hybrid accepts a confident MLP label with no rule-based reason. That flag is not free. In 52 of the tuned hybrid's
 58 disagreements the MLP, not the rule, was right.
 
 ## 5. Worked cases
@@ -332,7 +334,7 @@ and level on validation. The rules are not what makes the accepted decisions mor
 **What tuning achieves.** A better-trained MLP is more often confident, so reviews drop from 889 to
 254, and 0 cases turn from correct to incorrect. Tuning, not the rules, makes the hybrid usable.
 
-**What the rules add.** A readable reason for each accepted case, and a flag when the rules and the MLP
+**What the rules add.** A readable reason, but only where a rule fires (expert coverage 29.9 %; elsewhere the MLP label is accepted without one), and a flag when the rules and the MLP
 contradict each other. They do not improve accuracy. Their coverage is low (expert coverage
 29.9 %) and they are themselves wrong sometimes: in 52 of the tuned
 hybrid's 58 disagreements the MLP was right.
@@ -343,29 +345,100 @@ stability boundary: post hoc, the median |`stab`| of the tuned hybrid's wrong ac
 against 0.0350 for its correct ones (`stab` is never an input).
 
 **Limitations.** The data are simulated with fixed constants, so the findings hold for this model only.
-There is a single seed. Under the fixed-epoch protocol even the tuned MLP has not converged, so
-the tuning ranking reflects 200 full-batch steps. The rules see consumer means only, never the producer's γ, and cannot express interactions of individual nodes (Case B's slow, sensitive node is the producer).
+The original five systems use a single seed. Under the fixed-epoch protocol even the tuned MLP has not converged, so
+the tuning ranking reflects 200 full-batch steps. The rules see consumer means only, never the producer's γ, and cannot express interactions of individual nodes (Case B's slow, sensitive node is the producer). The extended study shares these limits: its symmetric design was chosen on the published split, and its splits redraw the same rows (section 7).
 
-## 7. Conclusion
+## 7. Extended study: symmetry, a physics-based rule and a multi-seed benchmark
+
+The course work compares five systems on one split. The extension asks two further questions. Does a network that
+treats the three consumers as interchangeable classify better? And do the rules help once the models are stronger?
+Every model below is refitted on 10 new stratified 60/20/20 splits (seeds 43 to 52) and
+scored on each split's test rows; the published split (seed 42) is not used. Mean ± sd over splits.
+
+**Models.** The *plain MLP* is a control: two layers of 64 units on the raw inputs, with the symmetric net's scaler
+and training, but no symmetry. The *symmetric net* passes each consumer (with the producer's values) through one
+shared sub-network and sums the results before a second network decides, so reordering the consumers cannot change
+its answer. The *MLP on reordered copies* is the plain MLP trained on all orderings of each training case. Logistic
+regression and gradient boosting are plain references. The *course MLP* and the *tuned MLP* use the settings of the
+original study. A second rule, the *delay-gain rule*, cuts the sum of τ·γ over the four nodes at training
+quantiles.
+
+| model | accuracy | macro-F1 | ROC AUC | unstable missed | false alarms |
+|---|---|---|---|---|---|
+| Logistic regression | 0.8099 ± 0.0083 | 0.7907 ± 0.0096 | 0.8847 ± 0.0066 | 163.1 ± 7.9 | 217.0 ± 12.9 |
+| Gradient boosting | 0.9404 ± 0.0053 | 0.9350 ± 0.0058 | 0.9878 ± 0.0017 | 48.2 ± 7.1 | 71.0 ± 7.2 |
+| Course MLP | 0.8153 ± 0.0113 | 0.7974 ± 0.0133 | 0.8899 ± 0.0077 | 164.8 ± 16.8 | 204.7 ± 23.2 |
+| Tuned MLP | 0.9434 ± 0.0080 | 0.9386 ± 0.0087 | 0.9881 ± 0.0026 | 53.3 ± 9.1 | 59.9 ± 10.6 |
+| Plain MLP, same training | 0.9551 ± 0.0061 | 0.9514 ± 0.0066 | 0.9922 ± 0.0020 | 44.4 ± 11.4 | 45.4 ± 7.8 |
+| MLP on reordered copies | 0.9700 ± 0.0050 | 0.9676 ± 0.0053 | 0.9966 ± 0.0009 | 31.9 ± 8.7 | 28.0 ± 7.3 |
+| Symmetric net | 0.9743 ± 0.0043 | 0.9722 ± 0.0046 | 0.9974 ± 0.0008 | 26.6 ± 11.1 | 24.8 ± 8.5 |
+
+**Where the gain comes from.** The plain MLP is a control: the same size class, scaler and training as the symmetric
+net, with no symmetry. Compared with it, using the symmetry cuts errors by 43 %
+(95.5 % to 97.4 % accuracy; paired difference 0.0192 ± 0.0042) on
+10 of 10 splits. Over the tuned course-protocol MLP (94.3 %) the full
+gain is 3.1 points: 1.2 come from better training and size
+(plain MLP over tuned MLP, 10 of 10 splits) and 1.9 from the symmetry.
+The MLP trained on
+reordered copies gets close (97.0 %), and the symmetric net is ahead of it on 8 of
+10 splits. The credit goes to using the symmetry, not to one architecture.
+
+![Figure 4](../outputs/figures/bench_model_comparison.png)
+
+*Figure 4. Test accuracy per model, mean ± sd over splits (the axis starts at 78 %).*
+
+**Rules and abstention.** The hybrid policy is applied to the tuned MLP and to the symmetric net, each with the
+original rules and with the delay-gain rule. The last column is the model alone, keeping the same number of cases by
+largest |p − 0.5|.
+
+| model/rule set | coverage | accuracy decided | model alone, same coverage |
+|---|---|---|---|
+| rules_only/original | 0.2989 ± 0.0070 | 0.8863 ± 0.0124 | n/a |
+| rules_only/delay_gain | 0.5371 ± 0.0097 | 0.9663 ± 0.0041 | n/a |
+| tuned_mlp/none | 0.8826 ± 0.0090 | 0.9803 ± 0.0044 | 0.9803 ± 0.0044 |
+| tuned_mlp/original | 0.8696 ± 0.0078 | 0.9760 ± 0.0053 | 0.9829 ± 0.0042 |
+| tuned_mlp/delay_gain | 0.8893 ± 0.0083 | 0.9760 ± 0.0054 | 0.9787 ± 0.0047 |
+| symmetric_net/none | 0.9555 ± 0.0089 | 0.9892 ± 0.0026 | 0.9892 ± 0.0026 |
+| symmetric_net/original | 0.9294 ± 0.0078 | 0.9881 ± 0.0030 | 0.9936 ± 0.0026 |
+| symmetric_net/delay_gain | 0.9484 ± 0.0087 | 0.9885 ± 0.0030 | 0.9906 ± 0.0025 |
+
+At equal coverage no hybrid beats its own model on average: the accuracy difference on decided cases is between
+-0.0069 and -0.0021. The rules add readability, not accuracy, as in the original study,
+and a reason only where a rule fires: the original rules decide 30 % of the cases.
+
+![Figure 5](../outputs/figures/bench_risk_coverage.png)
+
+*Figure 5. Accuracy on the most confident share of cases, with the four hybrids marked.*
+
+**Limits.** The symmetric design and the tuned settings were chosen on the published split (seed 42). The
+10 benchmark splits redraw the same 10,000 rows, so they are not independent of each other and not a fully
+independent confirmation, and the sd understates the uncertainty about new data. The data are simulated with fixed
+constants, for a four-node star only. The post-hoc analysis by distance to the stability boundary, the reliability
+diagram and the permutation importance are in `outputs/benchmark/summary.md` and
+`notebooks/symmetry_and_rules.ipynb`.
+
+## 8. Conclusion
 
 The hybrids decide fewer cases than their MLPs, which decide all of them, but more than the expert alone
 (1111 baseline and 1746 tuned, against 598 for the expert). On the
 cases they decide they are more accurate than either part and label fewer unstable grids as stable than either part.
 That gain comes from abstaining, not from the rules: the same MLP with the same review band and no rules is more
 accurate on the test set (0.984 against 0.977 for the tuned MLP). On validation
-the tuned systems are level. The rules' benefit is a readable reason for each accepted case and a flag when physical
+the tuned systems are level. The rules' benefit is a readable reason for the cases where a rule fires (29.9 % of the test cases) and a flag when physical
 reasoning and the MLP disagree, and that flag points more often at a rule error than at an MLP error.
 
 The larger effect is training. With the under-trained baseline the hybrid must review
 44 % of cases; tuning the MLP's learning rate cuts that to 13 % and
 lowers errors at the same time. The price is more open conflicts between a confident MLP and the rules.
 
+**Extended study.** Across 10 new splits, using the symmetry cuts the errors of an equally trained plain MLP by 43 % (95.5 % to 97.4 % accuracy). Over the tuned course-protocol MLP (94.3 %) the gain is 3.1 points, 1.2 from better training and size and 1.9 from the symmetry. Training on reordered copies gets close (97.0 %). The rules still add readability, not accuracy, and only where one fires.
+
 ## Appendix: reproduction
 
 - Code: library `src/gridhybrid/`, settings `configs/default.yaml`, frozen artefacts in `data/processed/` and
-  `outputs/models/`; notebook `notebooks/grid_stability_hybrid.ipynb`.
-- Run: `pip install -e ".[notebook]"`, `python -m gridhybrid.download`, then `gridhybrid --stage all` or execute
-  the notebook top to bottom. Seed 42. Python 3.12.13, torch 2.15.0+cu132,
+  `outputs/models/`; notebooks `notebooks/grid_stability_hybrid.ipynb` and `notebooks/symmetry_and_rules.ipynb`.
+- Run: `pip install -r requirements.txt`, `pip install -e ".[notebook]"`, `python -m gridhybrid.download`, then `gridhybrid --stage all` or execute
+  the notebooks top to bottom. Seed 42. Python 3.12.13, torch 2.15.0+cu132,
   numpy 2.5.4, pandas 3.1.0, scikit-learn 1.9.1.
 - Each design decision is stated with its reason in the section where it applies. No rule, threshold or
   hyperparameter was changed after the test set was scored.
