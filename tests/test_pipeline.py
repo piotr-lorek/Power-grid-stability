@@ -101,7 +101,7 @@ def test_all_systems_cover_the_same_rows(pipeline, split):
 @pytest.mark.parametrize("split", ["val", "test"])
 def test_reviews_plus_decided_equal_n_for_all_five_systems(pipeline, split):
     cfg = pipeline[0]
-    table = pd.read_csv(cfg.paths.outputs_dir / "tables" / f"results_{'test' if split == 'test' else 'val'}.csv")
+    table = pd.read_csv(cfg.paths.outputs_dir / "tables" / f"results_{split}.csv")
     assert table["system"].tolist() == SYSTEM_NAMES
     assert (table["n"] == SPLIT_SIZES[split]).all()
     assert (table["decided"] + table["reviews"] == SPLIT_SIZES[split]).all()
