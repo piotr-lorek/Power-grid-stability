@@ -132,7 +132,9 @@ def write_settings_json(path: str | Path, mlp_cfg: MLPConfig, extra: dict) -> No
     settings = json.loads(json.dumps(settings))       # normalise tuples etc. as stored
     if path.exists():
         old = json.loads(path.read_text(encoding="utf-8"))
-        if {k: v for k, v in old.items() if k != "runtime_s"} == {k: v for k, v in settings.items() if k != "runtime_s"}:
+        keep_old = {k: v for k, v in old.items() if k != "runtime_s"}
+        keep_new = {k: v for k, v in settings.items() if k != "runtime_s"}
+        if keep_old == keep_new:
             return
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:

@@ -10,8 +10,15 @@ from gridhybrid.config import load_config
 from gridhybrid.data import feature_columns
 from gridhybrid.expert.engine import ExpertSystem, resolve
 from gridhybrid.expert.facts import extract_facts, fit_thresholds, save_thresholds
-from gridhybrid.expert.rules import (Rule, candidate_rules, load_rules, rules_to_markdown, save_rules,
-                                     select_rules, support_table)
+from gridhybrid.expert.rules import (
+    Rule,
+    candidate_rules,
+    load_rules,
+    rules_to_markdown,
+    save_rules,
+    select_rules,
+    support_table,
+)
 
 
 @pytest.fixture(scope="module")
@@ -142,7 +149,7 @@ def test_class0_fallback_picks_best_rule_above_070(cfg):
         {"rule": "C", "then": 0, "support": 600, "support_pct": 10.0, "precision": 0.74},
         {"rule": "D", "then": 0, "support": 60, "support_pct": 1.0, "precision": 0.99},   # too rare
     ])
-    rules = [Rule(r, ("F",), c, "") for r, c in zip("ABCD", (1, 0, 0, 0))]
+    rules = [Rule(r, ("F",), c, "") for r, c in zip("ABCD", (1, 0, 0, 0), strict=True)]
     accepted, table = select_rules(sup, rules, cfg)
     assert [r.id for r in accepted] == ["A", "B"]
     assert table.set_index("rule").loc["B", "decision"].startswith("accepted: class-0 fallback")

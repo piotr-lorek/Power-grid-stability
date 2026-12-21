@@ -23,13 +23,16 @@ REQ_MAP = [
     ("REQ-P2", "Label: unstable = 1, from `stabf`", "§2 Data (label)"),
     ("REQ-P3", "Inputs `tau1–tau4`, `g1–g4`, `p2–p4`", "§2 Data (inputs)"),
     ("REQ-P4", "Remove `stab`: its sign gives the label", "§2 Data (excluded columns)"),
-    ("REQ-P5", "No symmetry-augmented copies, or group them before splitting", "§2 Data (duplicate / permutation check)"),
+    ("REQ-P5", "No symmetry-augmented copies, or group them before splitting",
+     "§2 Data (duplicate / permutation check)"),
     ("REQ-P6", "Slow + sensitive consumer rule; derive mean or max reaction time; test directions on training data",
      "§3.2 Expert system (directions, derived features)"),
     ("REQ-P7", "Report unstable cases missed", "§4 Results (Table 1, unstable missed)"),
-    ("REQ-D1", "Define the row, label, positive class, source, columns and units", "§2 Data (row, label, source, columns, units)"),
+    ("REQ-D1", "Define the row, label, positive class, source, columns and units",
+     "§2 Data (row, label, source, columns, units)"),
     ("REQ-D2", "About 60/20/20 split; publish sizes and class counts", "§2 Data (split table)"),
-    ("REQ-D3", "Fit scaling, quantiles and any balancing on training data only", "§2 Data (train-only scaler, quantiles; no balancing)"),
+    ("REQ-D3", "Fit scaling, quantiles and any balancing on training data only",
+     "§2 Data (train-only scaler, quantiles; no balancing)"),
     ("REQ-D4", "Scaled inputs for the MLP, original units for the rules; record seed, prediction time, exclusions",
      "§2 Data (scaled vs original units, seed, prediction time, exclusions)"),
     ("REQ-M1", "Reuse the lab MLP", "§3.1 Baseline MLP"),
@@ -108,7 +111,7 @@ class _Artefacts:
         self.loss_tuned = pd.read_csv(out / "logs" / "loss_tuned.csv")
 
 
-def _check_claims(a: "_Artefacts") -> None:
+def _check_claims(a: _Artefacts) -> None:
     """Fail loudly if a qualitative sentence of the report is no longer true."""
     r = a.results
     acc, missed = r["accuracy_decided"].astype(float), r["pos_missed"].astype(int)
@@ -125,7 +128,7 @@ def _check_claims(a: "_Artefacts") -> None:
     assert a.loss_tuned["val_loss"].idxmin() == len(a.loss_tuned) - 1, "tuned MLP val loss is not still falling"
 
 
-def _case_b_paragraph(a: "_Artefacts", cfg: Config) -> tuple[str, str]:
+def _case_b_paragraph(a: _Artefacts, cfg: Config) -> tuple[str, str]:
     """Explain Case B from the row's own values (no hand-written specifics).
 
     Each node is compared with the upper training tercile of *individual* values (consumers 2-4
@@ -159,7 +162,7 @@ def _case_b_paragraph(a: "_Artefacts", cfg: Config) -> tuple[str, str]:
 
     consumers = [node(f"consumer {i}", row[f"tau{i}"], row[f"g{i}"], tau_hi, g_hi, str(i)) for i in (2, 3, 4)]
     producer, producer_both = node("the producer", row["tau1"], row["g1"], tau1_hi, g1_hi, "1")
-    hidden = [i for (_, both), i in zip(consumers, (2, 3, 4)) if both]
+    hidden = [i for (_, both), i in zip(consumers, (2, 3, 4), strict=True) if both]
 
     if hidden:
         pattern = (f"Consumer(s) {', '.join(map(str, hidden))} are slow *and* sensitive, which the consumer "
@@ -193,7 +196,7 @@ def build_report(cfg: Config) -> str:
     _check_claims(a)
     s = a.split.set_index("split")
     d = a.directions.set_index("feature")
-    r, rv = a.results, a.results_val
+    r = a.results
     sup = a.support.set_index("rule")
     th = a.thresholds
     sel = a.trials[a.trials["selected"]].iloc[0]
@@ -205,21 +208,22 @@ def build_report(cfg: Config) -> str:
 
     # Failure evidence: confident MLP errors accepted while the rules were silent (tuned hybrid).
     conf = a.th[a.th["reason"] == "expert_uncertain_mlp_confident"]
-    conf_wrong = int(sum(as_decision(f) != y for f, y in zip(conf["final_label"], conf["y_true"])))
+    conf_wrong = int(sum(as_decision(f) != y for f, y in zip(conf["final_label"], conf["y_true"], strict=True)))
     dis = a.th[a.th["reason"] == "disagree"]
     dis_mlp_right = int((dis["mlp_pred"] == dis["y_true"]).sum())
     tuned_incorrect = int(r.loc["tuned_hybrid", "incorrect"])
     case_b_text, case_b_limitation = _case_b_paragraph(a, cfg)
 
-    rule_ids = [x["id"] for x in a.rules]
     fallback = a.support[a.support["decision"].str.contains("fallback")]
     fallback_txt = ""
     if not fallback.empty:
         fb = fallback.iloc[0]
-        fallback_txt = (f" No stable-class (0) candidate reached precision {cfg.expert.rule_acceptance.min_precision:.2f}, "
+        val_precision = _f(a.support_val.set_index("rule").loc[fb["rule"], "precision"])
+        ra = cfg.expert.rule_acceptance
+        fallback_txt = (f" No stable-class (0) candidate reached precision {ra.min_precision:.2f}, "
                         f"so the documented fallback accepted the best one above "
-                        f"{cfg.expert.rule_acceptance.class0_fallback_min_precision:.2f}: {fb['rule']} "
-                        f"(precision {_f(fb['precision'])}; {_f(a.support_val.set_index('rule').loc[fb['rule'], 'precision'])} on validation).")
+                        f"{ra.class0_fallback_min_precision:.2f}: {fb['rule']} "
+                        f"(precision {_f(fb['precision'])}; {val_precision} on validation).")
     v = a.manifest["library_versions"] if "library_versions" in a.manifest else a.base["library_versions"]
 
     trials_tbl = a.trials[["trial", "width", "lr", "batch_size", "train_loss_final", "val_loss_final",
@@ -261,7 +265,8 @@ therefore expensive. The frequency is averaged over a time window whose length i
 every configuration. Each participant then changes its own power, more strongly the larger its
 price elasticity γ, and only after its own reaction delay τ, which is a separate parameter that
 varies between configurations. The swing dynamics of the four nodes together with these delayed
-reactions form a feedback loop. When the reaction comes late and is strong, the correction overshoots and the grid can start
+reactions form a feedback loop. When the reaction comes late and is strong, the correction overshoots and the grid can \
+start
 to oscillate, i.e. become linearly unstable. Knowing which parameter combinations lead there
 matters because an unstable configuration cannot hold its frequency.
 
@@ -329,19 +334,23 @@ hypothesis "slow + sensitive consumers → unstable" holds and no rule had to be
 separates better than the max for both τ and γ (high−low gap {_pct(d.loc['tau_c_mean', 'gap_high_minus_low'])}
 vs {_pct(d.loc['tau_c_max', 'gap_high_minus_low'])} for τ, {_pct(d.loc['g_c_mean', 'gap_high_minus_low'])} vs
 {_pct(d.loc['g_c_max', 'gap_high_minus_low'])} for γ), so facts use the means. In the τ×γ tercile grid the
-slow-and-sensitive cell is {_pct(a.heat_rate.loc['high', 'high'])} unstable (n = {int(a.heat_count.loc['high', 'high'])}) and the
+slow-and-sensitive cell is {_pct(a.heat_rate.loc['high', 'high'])} unstable (n = \
+{int(a.heat_count.loc['high', 'high'])}) and the
 fast-and-insensitive cell {_pct(a.heat_rate.loc['low', 'low'])} (n = {int(a.heat_count.loc['low', 'low'])}).
 
 **Facts** (training terciles; the middle third produces no fact, so no firm decision is forced there):
 
 | Feature | LOW (≤) | HIGH (≥) | Facts |
 |---|---|---|---|
-| `tau_c_mean` | {_f(th['tau_c_mean']['q_low'], 4)} s | {_f(th['tau_c_mean']['q_high'], 4)} s | `CONSUMERS_FAST` / `CONSUMERS_SLOW` |
-| `g_c_mean` | {_f(th['g_c_mean']['q_low'], 4)} s⁻¹ | {_f(th['g_c_mean']['q_high'], 4)} s⁻¹ | `CONSUMERS_INSENSITIVE` / `CONSUMERS_SENSITIVE` |
+| `tau_c_mean` | {_f(th['tau_c_mean']['q_low'], 4)} s | {_f(th['tau_c_mean']['q_high'], 4)} s | `CONSUMERS_FAST` / \
+`CONSUMERS_SLOW` |
+| `g_c_mean` | {_f(th['g_c_mean']['q_low'], 4)} s⁻¹ | {_f(th['g_c_mean']['q_high'], 4)} s⁻¹ | `CONSUMERS_INSENSITIVE` \
+/ `CONSUMERS_SENSITIVE` |
 | `tau1` | {_f(th['tau1']['q_low'], 4)} s | {_f(th['tau1']['q_high'], 4)} s | `PRODUCER_FAST` / `PRODUCER_SLOW` |
 
 **Rule selection on training data.** A candidate is kept if precision ≥
-{cfg.expert.rule_acceptance.min_precision:.2f} and support ≥ {_pct(cfg.expert.rule_acceptance.min_support_frac, 0)} of train;
+{cfg.expert.rule_acceptance.min_precision:.2f} and support ≥ {_pct(cfg.expert.rule_acceptance.min_support_frac, 0)} of \
+train;
 lift = precision / class base rate.{fallback_txt}
 
 {_md_table(sup_tbl)}
@@ -367,8 +376,10 @@ The fixed course policy, with `mlp_pred = 1` iff p ≥ {cfg.hybrid.mlp_class_thr
 |---|---|---|---|---|
 | 0 or 1 | same class | accept | that class | `agree` |
 | 0 or 1 | different class | review | review | `disagree` |
-| uncertain | p ≥ {cfg.hybrid.confident_high:.2f} or p ≤ {cfg.hybrid.confident_low:.2f} | accept | `mlp_pred` | `expert_uncertain_mlp_confident` |
-| uncertain | {cfg.hybrid.confident_low:.2f} < p < {cfg.hybrid.confident_high:.2f} | review | review | `expert_uncertain_mlp_unsure` |
+| uncertain | p ≥ {cfg.hybrid.confident_high:.2f} or p ≤ {cfg.hybrid.confident_low:.2f} | accept | `mlp_pred` | \
+`expert_uncertain_mlp_confident` |
+| uncertain | {cfg.hybrid.confident_low:.2f} < p < {cfg.hybrid.confident_high:.2f} | review | review | \
+`expert_uncertain_mlp_unsure` |
 
 Each case's final label or review decision and its reason are saved. The same function, rules and
 thresholds serve both hybrids.
@@ -379,7 +390,8 @@ Grid search over hidden width ({' / '.join(map(str, cfg.tuning.hidden_widths))})
 ({' / '.join(map(str, cfg.tuning.learning_rates))}), {len(a.trials)} configurations. The brief suggests a
 third axis, batch sizes 32 / 64, for 8 configurations. The lab MLP trains full batch (one optimizer step per
 epoch on all training rows), so batch size is not a setting of the lab protocol. To keep every trial
-identical to the lab, that axis was dropped and every trial is full batch (a choice made before tuning started). Every trial uses the
+identical to the lab, that axis was dropped and every trial is full batch (a choice made before tuning started). Every \
+trial uses the
 same split and inputs, Adam, the lab's full-batch {a.base['epochs_run']}-epoch protocol without early
 stopping, and is re-seeded with {a.base['seed']}. Trial 0 is the baseline configuration and reproduces it
 exactly (asserted: identical validation macro-F1, and weights equal to the frozen baseline up to
@@ -421,12 +433,15 @@ stopping, so no best-epoch marker). Final values: baseline {_f(a.loss_base['trai
 - *Tuned MLP* is the best single classifier (accuracy {_f(r.loc['tuned_mlp', 'accuracy_decided'])}, recall*
   {_f(r.loc['tuned_mlp', 'recall_star'])}), still with {int(r.loc['tuned_mlp', 'pos_missed'])} missed unstable grids.
 - *Tuned hybrid* decides {_pct(r.loc['tuned_hybrid', 'coverage'])} of cases with accuracy
-  {_f(r.loc['tuned_hybrid', 'accuracy_decided'])} and the fewest missed unstable grids ({ht('pos_missed')}) and false alarms
+  {_f(r.loc['tuned_hybrid', 'accuracy_decided'])} and the fewest missed unstable grids ({ht('pos_missed')}) and false \
+alarms
   ({ht('false_alarms')}).
 
 **Coverage vs accuracy.** Each hybrid buys accuracy on decided cases with reviews: the baseline hybrid is
-{_f(r.loc['baseline_hybrid', 'accuracy_decided'] - r.loc['baseline_mlp', 'accuracy_decided'])} more accurate than its MLP
-on the {hb('decided')} cases it decides, and the tuned hybrid {_f(r.loc['tuned_hybrid', 'accuracy_decided'] - r.loc['tuned_mlp', 'accuracy_decided'])}
+{_f(r.loc['baseline_hybrid', 'accuracy_decided'] - r.loc['baseline_mlp', 'accuracy_decided'])} more accurate than its \
+MLP
+on the {hb('decided')} cases it decides, and the tuned hybrid \
+{_f(r.loc['tuned_hybrid', 'accuracy_decided'] - r.loc['tuned_mlp', 'accuracy_decided'])}
 more than its MLP on {ht('decided')} cases. Recall* is lower for the hybrids than for their MLPs because
 reviewed unstable cases count as not accepted.
 
@@ -436,9 +451,11 @@ reviewed unstable cases count as not accepted.
 
 Case by case: {a.trans['review_to_accept']} baseline reviews are accepted by the tuned hybrid
 ({a.trans['review_to_accept_correct']} correctly, {a.trans['review_to_accept_incorrect']} wrongly) and
-{a.trans['accept_to_review']} baseline accepts become reviews. {a.trans['correct_to_incorrect']} cases go from correct to
+{a.trans['accept_to_review']} baseline accepts become reviews. {a.trans['correct_to_incorrect']} cases go from correct \
+to
 incorrect and {a.trans['incorrect_to_correct']} from incorrect to correct. The result is mixed in one respect:
-rule–MLP disagreements rise from {rb.get('disagree', 0)} to {rt.get('disagree', 0)}, because the more confident tuned MLP
+rule–MLP disagreements rise from {rb.get('disagree', 0)} to {rt.get('disagree', 0)}, because the more confident tuned \
+MLP
 contradicts the rules more often, while expert-uncertain/MLP-unsure reviews fall from
 {rb.get('expert_uncertain_mlp_unsure', 0)} to {rt.get('expert_uncertain_mlp_unsure', 0)}.
 
@@ -466,7 +483,8 @@ makes the hybrid usable: a better-trained MLP is more often confident, so review
 wrong sometimes: in {dis_mlp_right} of the tuned hybrid's {len(dis)} disagreements the MLP, not the rule, was right.
 And when the rules are silent the hybrid trusts a confident MLP blindly: {conf_wrong} of the tuned hybrid's
 {tuned_incorrect} wrong accepts are confident MLP errors on expert-uncertain cases. These errors sit at the
-stability boundary: post hoc, the median |`stab`| of the tuned hybrid's wrong accepts is {stab('Tuned hybrid', 'incorrect')}
+stability boundary: post hoc, the median |`stab`| of the tuned hybrid's wrong accepts is \
+{stab('Tuned hybrid', 'incorrect')}
 against {stab('Tuned hybrid', 'correct')} for its correct ones (`stab` is never an input).
 
 **Limitations.** The data are simulated with fixed constants, so the findings hold for this model only.
@@ -491,7 +509,8 @@ between a confident MLP and the rules, which are the cases a human should look a
   artefacts in `data/processed/` and `outputs/models/`); notebook `notebooks/grid_stability_hybrid.ipynb`.
 - Run: `pip install -r requirements.txt`, download the UCI zip
   (https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip), put
-  `Data_for_UCI_named.csv` in `data/raw/`, then execute the notebook top to bottom. Seed {a.base['seed']}. Python {v['python']}, torch {v['torch']},
+  `Data_for_UCI_named.csv` in `data/raw/`, then execute the notebook top to bottom. Seed {a.base['seed']}. Python \
+{v['python']}, torch {v['torch']},
   numpy {v['numpy']}, pandas {v['pandas']}, scikit-learn {v['scikit-learn']}.
 - Each design decision is stated with its reason in the section where it applies. No rule, threshold or
   hyperparameter was changed after the test set was scored.

@@ -112,7 +112,7 @@ def make_split(row_id: pd.Series | np.ndarray, y: pd.Series | np.ndarray, cfg: C
         rid_rest, test_size=s.test / (s.val + s.test), stratify=strat_rest, random_state=cfg.seed
     )
     parts = [pd.DataFrame({"row_id": r, "split": name})
-             for r, name in zip((rid_train, rid_val, rid_test), SPLITS)]
+             for r, name in zip((rid_train, rid_val, rid_test), SPLITS, strict=True)]
     return pd.concat(parts).sort_values("row_id").reset_index(drop=True)
 
 

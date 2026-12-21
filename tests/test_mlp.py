@@ -11,8 +11,7 @@ from torch import nn
 from gridhybrid.config import load_config
 from gridhybrid.metrics import classification_metrics
 from gridhybrid.mlp import MLP
-from gridhybrid.train import (predict_label, predictions_frame, save_frozen_model,
-                              train_from_config, train_mlp)
+from gridhybrid.train import predict_label, predictions_frame, save_frozen_model, train_from_config, train_mlp
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +41,9 @@ def test_training_equals_verbatim_lab_loop(toy):
     epochs, lr, seed = 30, 0.001, 42
 
     # --- lab5 code (set_seed + train_mlp), verbatim apart from variable names ---
-    random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
     A = torch.tensor(Xtr, dtype=torch.float32)
     t = torch.tensor(ytr, dtype=torch.float32).reshape(-1, 1)
     lab = MLP(A.shape[1], 16)
@@ -55,7 +56,7 @@ def test_training_equals_verbatim_lab_loop(toy):
     # ---------------------------------------------------------------------------
 
     ours = train_mlp(Xtr, ytr, Xva, yva, hidden=16, lr=lr, betas=(0.9, 0.999), epochs=epochs, seed=seed)
-    for (k, a), (_, b) in zip(lab.state_dict().items(), ours.model.state_dict().items()):
+    for (k, a), (_, b) in zip(lab.state_dict().items(), ours.model.state_dict().items(), strict=True):
         assert torch.equal(a, b), k
 
 
