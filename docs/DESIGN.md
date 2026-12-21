@@ -122,7 +122,7 @@ weights. The closest probability to a hybrid threshold is 7.7e-6 away, so no dec
 | `outputs/predictions/{split}_{system}.csv` | One per split and system. `system` ∈ `baseline_mlp`, `expert`, `baseline_hybrid`, `tuned_mlp`, `tuned_hybrid` |
 | `outputs/logs/loss_{baseline,tuned}.csv` | `epoch, train_loss, val_loss` |
 | `outputs/logs/tuning_trials.csv`, `tuning/trial_k.csv` | One row per trial; per-epoch loss per trial |
-| `outputs/logs/data_manifest.json` | SHA-256, row count, duplicate counts, seed, library versions |
+| `outputs/logs/data_manifest.json` | SHA-256, row count, duplicate counts, seed, split type, feature and excluded columns |
 | `outputs/models/*.pt`, `*.json`, `rules.json` | Frozen weights, the settings used, the accepted rules |
 | `outputs/tables/results_{test,val}.{csv,md}` | The five-row results table |
 | `outputs/tables/posthoc_no_rules.csv` | Each hybrid next to the same MLP with the same review band and no rules |

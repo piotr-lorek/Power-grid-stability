@@ -1,5 +1,7 @@
 # Grid stability: MLP + expert-rule hybrid
 
+[![CI](https://github.com/piotr-lorek/Power-grid-stability/actions/workflows/ci.yml/badge.svg)](https://github.com/piotr-lorek/Power-grid-stability/actions/workflows/ci.yml)
+
 Classify a simulated four-node smart grid running Decentral Smart Grid Control (DSGC) as **unstable** (class 1) or
 stable (class 0), and compare four ways of doing it on the same held-out cases:
 
@@ -49,6 +51,7 @@ Python 3.12 or newer. Only editable installs are supported, because `configs/` a
 
 ```bash
 git clone <repository-url> && cd <repository>
+pip install -r requirements.txt        # pinned versions; see the note below
 pip install -e ".[dev,notebook]"       # drop the extras if you only want to run the pipeline
 python -m gridhybrid.download          # writes data/raw/Data_for_UCI_named.csv
 pytest -q
@@ -57,9 +60,13 @@ jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb 
   --output grid_stability_hybrid.executed.ipynb
 ```
 
+The pins in `requirements.txt` are needed to reproduce the published weights: other library versions retrain slightly
+different weights, and the pipeline then stops at the frozen-weights check. With other versions, use
+`gridhybrid --stage all --output-dir <dir>` to rerun into a fresh folder.
+
 The pipeline and the notebook re-verify the frozen artefacts (split, scaler, rules, weights) instead of overwriting
-them. Use `gridhybrid --stage all --output-dir <dir>` to rerun without touching the published outputs. A PyTorch
-CPU build is enough; the full run takes about 10 s.
+them. A PyTorch CPU build is enough; the full run takes about 10 s. On a CPU-only machine, install the CPU build of
+torch first, as described at the top of `requirements.txt`.
 
 ## Layout
 
