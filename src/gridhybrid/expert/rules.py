@@ -1,4 +1,4 @@
-"""Production rules as data, training support table and acceptance (REQ-E2, M3).
+"""Production rules as data, training support table and acceptance.
 
 Acceptance (computed on train only, then frozen):
 keep a rule if precision >= min_precision and support >= min_support_frac of
@@ -108,7 +108,7 @@ def rules_to_markdown(rules: list[Rule], cfg: Config | None = None) -> str:
 
 
 def save_rules(rules: list[Rule], path: str | Path) -> None:
-    """Write once; an existing file must hold the identical rule base (frozen after M3)."""
+    """Write once; an existing file must hold the identical rule base (frozen once written)."""
     path = Path(path)
     payload = [r.to_dict() for r in rules]
     if path.exists():

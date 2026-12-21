@@ -1,4 +1,4 @@
-"""System metrics on a hand-made 10-case example (HYBRID_AND_EVALUATION.md §2, §6)."""
+"""System metrics on a hand-made 10-case example."""
 
 import pytest
 

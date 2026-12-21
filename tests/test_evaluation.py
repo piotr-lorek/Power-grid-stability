@@ -1,4 +1,4 @@
-"""M6 tests: identical cases, results table, baseline->tuned transitions, worked-case selection."""
+"""Evaluation tests: identical cases, results table, baseline->tuned transitions, worked-case selection."""
 
 import pandas as pd
 import pytest

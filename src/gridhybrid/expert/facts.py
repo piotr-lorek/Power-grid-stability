@@ -1,4 +1,4 @@
-"""Named facts from training-tercile thresholds, in original units (REQ-E1).
+"""Named facts from training-tercile thresholds, in original units.
 
 LOW  : value <= q_low   (q at cfg.expert.quantile_low,  fitted on train)
 HIGH : value >= q_high  (q at cfg.expert.quantile_high, fitted on train)
@@ -53,7 +53,7 @@ def extract_facts(df: pd.DataFrame, thresholds: Thresholds, cfg: Config) -> pd.D
 
 
 def save_thresholds(thresholds: Thresholds, path: str | Path) -> None:
-    """Write once; an existing file must hold identical thresholds (frozen after M3)."""
+    """Write once; an existing file must hold identical thresholds (frozen once written)."""
     path = Path(path)
     if path.exists():
         if load_thresholds(path) != thresholds:

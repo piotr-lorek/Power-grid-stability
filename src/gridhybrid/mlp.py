@@ -1,9 +1,8 @@
-"""The lab5 MLP, ported unchanged.
+"""The course MLP: one hidden layer, sigmoid output.
 
-Source: ``intro_to_ai/lab5/main.ipynb``, classes ``MLP`` / ``TunableMLP``:
 ``hidden = Linear(in_dim, hidden)`` -> ReLU -> ``output = Linear(hidden, 1)``
--> sigmoid inside ``forward``. The width is a parameter (as in ``TunableMLP``)
-so the same class serves the baseline (16) and tuning.
+-> sigmoid inside ``forward``. The width is a parameter, so the same class
+serves the baseline (16) and tuning.
 """
 
 from __future__ import annotations

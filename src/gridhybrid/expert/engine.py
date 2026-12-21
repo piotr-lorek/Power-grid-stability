@@ -1,4 +1,4 @@
-"""Generic forward-chaining engine with conflict resolution (REQ-E3...E5).
+"""Generic forward-chaining engine with conflict resolution.
 
 Per row: insert values into working memory -> derive facts -> match every rule
 (no early stop) -> resolve conflicts -> record output, fired rules, conflict

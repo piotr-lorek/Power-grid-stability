@@ -1,4 +1,4 @@
-"""Derived consumer features, the feature table and the train-only scaler (M1).
+"""Derived consumer features, the feature table and the train-only scaler.
 
 Derived features are per-row (no fitting);
 the scaler is fitted on training rows only.
@@ -39,7 +39,7 @@ def build_feature_table(raw: pd.DataFrame, split_df: pd.DataFrame, cfg: Config) 
 
 
 def fit_scaler(table: pd.DataFrame, cfg: Config) -> StandardScaler:
-    """StandardScaler fitted on the training rows only (REQ-D3)."""
+    """StandardScaler fitted on the training rows only."""
     train = table.loc[table["split"] == "train", feature_columns(cfg)]
     return StandardScaler().fit(train.to_numpy())
 

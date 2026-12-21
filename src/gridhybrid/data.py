@@ -1,4 +1,4 @@
-"""Load, validate, label and split the UCI grid-stability table (M1).
+"""Load, validate, label and split the UCI grid-stability table.
 
 The label comes from `stabf`; `stab` (whose sign is the label) and `p1`
 (fully determined by p2+p3+p4) never reach a model or rule.

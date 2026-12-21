@@ -1,4 +1,4 @@
-"""M0 smoke tests: the package imports, the config loads, seeding is deterministic."""
+"""Smoke tests: the package imports, the config loads, seeding is deterministic."""
 
 import random
 
@@ -35,7 +35,7 @@ def test_mlp_inputs_are_15_and_exclude_leaks(cfg):
     assert cfg.features.derived_names == ("tau_c_mean", "tau_c_max", "g_c_mean", "g_c_max")
 
 
-def test_baseline_mlp_matches_lab(cfg):
+def test_baseline_mlp_matches_course_set_up(cfg):
     m = cfg.mlp_baseline
     assert m.hidden_width == 16
     assert m.learning_rate == 0.001
@@ -45,7 +45,7 @@ def test_baseline_mlp_matches_lab(cfg):
     assert m.early_stopping is False
 
 
-def test_hybrid_thresholds_fixed_by_course(cfg):
+def test_hybrid_thresholds_are_the_fixed_values(cfg):
     h = cfg.hybrid
     assert (h.mlp_class_threshold, h.confident_high, h.confident_low) == (0.50, 0.80, 0.20)
 

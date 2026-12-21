@@ -91,7 +91,7 @@ class MLPConfig:
     learning_rate: float
     betas: tuple[float, float]
     epochs: int
-    batch_size: int | None  # None = full batch (lab set-up)
+    batch_size: int | None  # None = full batch
     early_stopping: bool
     class_threshold: float
 
@@ -347,7 +347,7 @@ def load_config(path: str | Path | None = None, output_dir: str | Path | None = 
 
 
 def set_seeds(seed: int) -> None:
-    """Seed every random source, as the lab's ``set_seed`` does."""
+    """Seed every random source, as the course training set-up does."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)

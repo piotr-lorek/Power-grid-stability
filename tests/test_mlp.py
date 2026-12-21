@@ -1,4 +1,4 @@
-"""M2 tests: lab MLP structure, lab-identical training, determinism, I/O contracts, metrics."""
+"""MLP tests: structure, reference-loop training, determinism, I/O contracts, metrics."""
 
 import dataclasses
 import random
@@ -27,7 +27,7 @@ def toy():
     return X[:80], y[:80], X[80:], y[80:]
 
 
-def test_architecture_matches_lab():
+def test_architecture_matches_course_set_up():
     net = MLP(15, 16)
     assert [n for n, _ in net.named_children()] == ["hidden", "output"]
     assert sum(p.numel() for p in net.parameters()) == 15 * 16 + 16 + 16 * 1 + 1  # 273
@@ -35,28 +35,28 @@ def test_architecture_matches_lab():
     assert out.shape == (4, 1) and ((out > 0) & (out < 1)).all()
 
 
-def test_training_equals_verbatim_lab_loop(toy):
-    """Our loop must give the same weights as the lab5 loop copied as-is."""
+def test_training_equals_plain_reference_loop(toy):
+    """Our loop must give the same weights as a plain reference loop."""
     Xtr, ytr, Xva, yva = toy
     epochs, lr, seed = 30, 0.001, 42
 
-    # --- lab5 code (set_seed + train_mlp), verbatim apart from variable names ---
+    # --- reference loop (set_seed + train_mlp) ---
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     A = torch.tensor(Xtr, dtype=torch.float32)
     t = torch.tensor(ytr, dtype=torch.float32).reshape(-1, 1)
-    lab = MLP(A.shape[1], 16)
-    opt = torch.optim.Adam(lab.parameters(), lr=lr, betas=(0.9, 0.999))
+    ref = MLP(A.shape[1], 16)
+    opt = torch.optim.Adam(ref.parameters(), lr=lr, betas=(0.9, 0.999))
     loss_fn = nn.BCELoss()
     for _ in range(epochs):
         opt.zero_grad()
-        loss_fn(lab(A), t).backward()
+        loss_fn(ref(A), t).backward()
         opt.step()
     # ---------------------------------------------------------------------------
 
     ours = train_mlp(Xtr, ytr, Xva, yva, hidden=16, lr=lr, betas=(0.9, 0.999), epochs=epochs, seed=seed)
-    for (k, a), (_, b) in zip(lab.state_dict().items(), ours.model.state_dict().items(), strict=True):
+    for (k, a), (_, b) in zip(ref.state_dict().items(), ours.model.state_dict().items(), strict=True):
         assert torch.equal(a, b), k
 
 
@@ -71,7 +71,7 @@ def test_training_is_deterministic_and_logs_every_epoch(toy):
         assert torch.equal(v, b.model.state_dict()[k])
 
 
-def test_config_guard_rejects_non_lab_setup(cfg, toy):
+def test_config_guard_rejects_non_course_setup(cfg, toy):
     bad = dataclasses.replace(cfg.mlp_baseline, batch_size=32)
     with pytest.raises(ValueError):
         train_from_config(*toy, bad, seed=42)
@@ -108,7 +108,7 @@ def _shifted_copy(model: MLP, delta: float) -> MLP:
 
 
 def test_save_frozen_model_accepts_rounding_noise_and_keeps_frozen_weights(tmp_path):
-    """D-19: a retrain on another CPU differs by ~1e-7; the frozen weights must win."""
+    """A retrain on another CPU differs by ~1e-7; the frozen weights must win."""
     path = tmp_path / "m.pt"
     torch.manual_seed(0)
     a = MLP(15, 16)

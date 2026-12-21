@@ -1,4 +1,4 @@
-"""M5 tests: grid order, selection with rounding and tie-breaks, trial 0 = baseline."""
+"""Tuning tests: grid order, selection with rounding and tie-breaks, trial 0 = baseline."""
 
 import dataclasses
 
@@ -17,7 +17,7 @@ def cfg():
     return load_config()
 
 
-def test_grid_is_4_lab_style_trials_in_fixed_order(cfg):
+def test_grid_is_4_full_batch_trials_in_fixed_order(cfg):
     trials = grid_trials(cfg)
     assert [(t["trial"], t["width"], t["lr"], t["batch_size"]) for t in trials] == [
         (0, 16, 0.001, "full"), (1, 16, 0.01, "full"), (2, 32, 0.001, "full"), (3, 32, 0.01, "full")]

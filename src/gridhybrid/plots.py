@@ -144,7 +144,7 @@ def plot_tercile_heatmap(rate: pd.DataFrame, count: pd.DataFrame, name: str, cfg
     return fig
 
 
-# --- Report figures (M6) -------------------------------------------------------
+# --- Report figures -------------------------------------------------------
 
 LOSS_COLORS = {"train_loss": PETROL, "val_loss": TERRACOTTA}   # categorical slots 1-2
 OUTCOME_COLORS = {"correct": PETROL, "incorrect": TERRACOTTA, "review": STONE}
@@ -153,7 +153,7 @@ OUTCOME_COLORS = {"correct": PETROL, "incorrect": TERRACOTTA, "review": STONE}
 def plot_loss_curves(histories: dict[str, pd.DataFrame], cfg: Config) -> plt.Figure:
     """Figure 1: train and validation BCE by epoch, one panel per model (shared y-axis).
 
-    No best-epoch marker: the lab set-up has no early stopping.
+    No best-epoch marker: the course set-up has no early stopping.
     """
     fig, axes = plt.subplots(1, len(histories), figsize=(5.2 * len(histories), 3.6), sharey=True)
     for ax, (title, h) in zip(np.atleast_1d(axes), histories.items(), strict=True):

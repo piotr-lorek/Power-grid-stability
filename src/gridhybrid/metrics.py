@@ -78,7 +78,7 @@ def classification_metrics(y_true, y_pred) -> dict[str, float]:
             "macro_f1": float(f1_score(y_true, y_pred, average="macro", labels=[0, 1], zero_division=0))}
 
 
-# --- Final evaluation (M6): five systems on identical cases -------------------
+# --- Final evaluation: five systems on identical cases -------------------
 
 # (file name, table label, column holding the final 0 / 1 / review decision)
 SYSTEMS = (
@@ -118,7 +118,7 @@ def _fmt_rate(v, pct: bool = False) -> str:
 
 
 def results_markdown(table: pd.DataFrame, title: str) -> str:
-    """The course table (first six columns) plus the project additions (REQ-P7)."""
+    """The standard table (first six columns) plus the positive breakdown and false alarms."""
     header = ("| System | Decided / total | Coverage | Acc. decided | Recall* | Reviews "
               "| Unstable reviewed | Unstable missed | False alarms |")
     lines = [f"**{title}**", "", header, "|" + "---|" * 9]
@@ -142,7 +142,7 @@ def outcomes(y_true, final_label) -> pd.Series:
 
 
 def hybrid_transitions(base: pd.DataFrame, tuned: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Case-by-case baseline -> tuned hybrid comparison (REQ-T5).
+    """Case-by-case baseline -> tuned hybrid comparison.
 
     Returns the 3x3 outcome matrix (rows = baseline, columns = tuned) and named counts.
     """

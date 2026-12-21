@@ -1,6 +1,6 @@
-"""Lab training loop (full batch, fixed epochs, no early stopping) plus I/O (M2).
+"""Course training loop (full batch, fixed epochs, no early stopping) plus I/O.
 
-The loop is the lab's ``train_mlp``: re-seed, build the model, Adam + BCELoss,
+The loop: re-seed, build the model, Adam + BCELoss,
 and per epoch one ``zero_grad -> loss -> backward -> step`` on all training
 rows. The only addition is logging: after each step, train and validation BCE
 are evaluated under ``torch.no_grad()`` on the updated weights. Logging never
@@ -40,7 +40,7 @@ def _tensor(x: np.ndarray) -> torch.Tensor:
 
 def train_mlp(X_train: np.ndarray, y_train: np.ndarray, X_val: np.ndarray, y_val: np.ndarray,
               hidden: int, lr: float, betas: tuple[float, float], epochs: int, seed: int) -> TrainResult:
-    """Train the lab MLP full batch for exactly ``epochs`` epochs."""
+    """Train the course MLP full batch for exactly ``epochs`` epochs."""
     A, V = _tensor(X_train), _tensor(X_val)
     t, v = _tensor(y_train).reshape(-1, 1), _tensor(y_val).reshape(-1, 1)
 
@@ -66,9 +66,9 @@ def train_mlp(X_train: np.ndarray, y_train: np.ndarray, X_val: np.ndarray, y_val
 
 def train_from_config(X_train, y_train, X_val, y_val, mlp_cfg: MLPConfig, seed: int,
                       hidden: int | None = None, lr: float | None = None) -> TrainResult:
-    """Train with the lab settings from config; ``hidden``/``lr`` override for tuning."""
+    """Train with the course settings from config; ``hidden``/``lr`` override for tuning."""
     if mlp_cfg.batch_size is not None or mlp_cfg.early_stopping:
-        raise ValueError("only the lab set-up (full batch, no early stopping) is supported")
+        raise ValueError("only the course set-up (full batch, no early stopping) is supported")
     return train_mlp(X_train, y_train, X_val, y_val,
                      hidden=mlp_cfg.hidden_width if hidden is None else hidden,
                      lr=mlp_cfg.learning_rate if lr is None else lr,

@@ -1,4 +1,4 @@
-"""Course hybrid decision policy (fixed, never tuned).
+"""Hybrid decision policy (fixed, never tuned).
 
 | Expert         | MLP                        | Action | final_label | reason                          |
 |----------------|----------------------------|--------|-------------|---------------------------------|

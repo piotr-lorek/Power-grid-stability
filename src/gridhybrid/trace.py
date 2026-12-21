@@ -1,4 +1,4 @@
-"""Deterministic worked-case selection and traces (REQ-R4).
+"""Deterministic worked-case selection and traces.
 
 Cases are selected from the *baseline* hybrid on test, then also shown under the
 tuned hybrid.
@@ -71,7 +71,7 @@ def _hybrid_line(row: pd.Series) -> str:
 
 def format_case(title: str, choice: CaseChoice, table: pd.DataFrame, system: ExpertSystem,
                 base_hyb: pd.DataFrame, tuned_hyb: pd.DataFrame) -> str:
-    """The trace block of §5, plus the same row under the tuned hybrid."""
+    """A readable trace block, plus the same row under the tuned hybrid."""
     b = base_hyb.set_index("row_id").loc[choice.row_id]
     t = tuned_hyb.set_index("row_id").loc[choice.row_id]
     lines = [f"### {title}", "", f"Selection: {choice.category} ({choice.note}).", "", "```",

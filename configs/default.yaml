@@ -54,7 +54,7 @@ plots:
   dpi: 200
   figures_dir: outputs/figures
 
-# --- MLP: exactly the lab5 set-up ------------------------------------------
+# --- MLP: the course set-up ------------------------------------------
 # Fixed in code, not configurable: Linear -> ReLU -> Linear -> sigmoid, nn.BCELoss,
 # Adam (lr and betas below), full-batch training. See src/gridhybrid/mlp.py and train.py.
 mlp:
@@ -63,8 +63,8 @@ mlp:
     learning_rate: 0.001
     betas: [0.9, 0.999]
     epochs: 200                     # fixed, full run
-    batch_size: null                # null = full batch (one step per epoch), as in the lab
-    early_stopping: false           # lab has none
+    batch_size: null                # null = full batch (one step per epoch), as in the course set-up
+    early_stopping: false           # none, by design
     class_threshold: 0.50           # predict 1 if p >= 0.50
   # Freeze guard: a retrain matches the frozen weights if every weight is
   # within this absolute tolerance. Other CPUs differ by float32 rounding noise
@@ -72,8 +72,8 @@ mlp:
   freeze_atol: 1.0e-4
 
 # --- Tuning -----------------------------------------------------------------
-# Full-batch lab training has no batch size, so the grid is width x lr
-# (4 trials). No batch-size axis, so every trial stays identical to the lab.
+# Full-batch training has no batch size, so the grid is width x lr
+# (4 trials). No batch-size axis, so every trial stays identical to the course set-up.
 tuning:
   hidden_widths: [16, 32]
   learning_rates: [0.001, 0.01]
@@ -109,7 +109,7 @@ expert:
     - {id: R3, if: [CONSUMERS_FAST, PRODUCER_FAST],         then: 0, description: "fast consumers and fast producer -> stable"}
     - {id: R4, if: [CONSUMERS_SLOW, PRODUCER_SLOW],         then: 1, description: "slow consumers and slow producer -> unstable"}
 
-# --- Hybrid policy: fixed by the course, never tuned -------------------------
+# --- Hybrid policy: fixed, never tuned -------------------------
 hybrid:
   mlp_class_threshold: 0.50         # p >= 0.50 -> class 1
   confident_high: 0.80              # p >= 0.80 -> confident (inclusive)

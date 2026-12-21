@@ -1,4 +1,4 @@
-"""M4 tests: the fixed course hybrid policy, its boundaries and the course example."""
+"""Hybrid tests: the fixed policy, its boundaries and a worked example."""
 
 import pandas as pd
 import pytest
@@ -12,7 +12,7 @@ def h():
     return load_config().hybrid
 
 
-def test_thresholds_are_the_course_values(h):
+def test_thresholds_are_the_fixed_values(h):
     assert (h.mlp_class_threshold, h.confident_high, h.confident_low) == (0.50, 0.80, 0.20)
 
 
@@ -32,7 +32,7 @@ def test_four_policy_rows(h, expert, p, expected):
     assert decide(expert, p, h) == expected
 
 
-def test_course_worked_example_r2_with_p_086(h):
+def test_worked_example_r2_with_p_086(h):
     # R2 fires -> expert says 0 ; MLP p = 0.86 -> class 1 ; disagreement goes to review
     assert decide(0, 0.86, h) == ("review", "review", "disagree")
 

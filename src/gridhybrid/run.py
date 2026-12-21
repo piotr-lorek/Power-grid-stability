@@ -149,7 +149,7 @@ def _save_mlp_outputs(cfg: Config, name: str, loss_file: str, res: train.TrainRe
 
 
 def run_baseline_stage(cfg: Config, result: DataStageResult) -> MLPStageResult:
-    """Train the lab MLP (frozen after M2) and write weights, settings, loss log, predictions.
+    """Train the course MLP (frozen once written) and write weights, settings, loss log, predictions.
 
     Only validation metrics are computed. Test predictions are written, not scored.
     """
@@ -172,7 +172,7 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     X, y, mask = _model_inputs(cfg, result.table)
     grid = tuning.run_grid(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]], cfg)
 
-    # REQ-T2: trial 0 is the baseline configuration and must reproduce it
+    # Trial 0 is the baseline configuration and must reproduce it
     # (val macro-F1 exactly, weights within freeze_atol).
     with open(cfg.paths.outputs_dir / "models" / "baseline_mlp.json", encoding="utf-8") as fh:
         baseline_f1 = json.load(fh)["val_metrics"]["macro_f1"]
@@ -215,7 +215,7 @@ class ExpertStageResult:
     support_train: pd.DataFrame
     support_val: pd.DataFrame
     predictions: dict[str, pd.DataFrame]
-    summaries: dict[str, dict]       # train and val only; test is not scored before M6
+    summaries: dict[str, dict]       # train and val only; test is not scored before the final evaluation
 
 
 def run_expert_stage(cfg: Config, result: DataStageResult) -> ExpertStageResult:
@@ -323,7 +323,7 @@ def posthoc_stab(cfg: Config, outputs: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def run_evaluation_stage(cfg: Config, result: DataStageResult) -> EvaluationResult:
-    """M6: score the five frozen systems on test (headline) and validation (supplementary)."""
+    """Score the five frozen systems on test (headline) and validation (supplementary)."""
     tables = cfg.paths.outputs_dir / "tables"
     test, val = load_system_outputs(cfg, "test"), load_system_outputs(cfg, "val")
     # Identical test cases for all five systems, and every test row present.

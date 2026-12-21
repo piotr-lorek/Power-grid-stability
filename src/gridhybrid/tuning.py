@@ -1,4 +1,4 @@
-"""Grid search over the lab MLP (M5, REQ-T1...T3: 4 trials, lab-style, full batch).
+"""Grid search over the course MLP (4 trials, full batch).
 
 Every trial uses the same split, the same 15 scaled inputs, Adam, full batch,
 200 fixed epochs, no early stopping, and is re-seeded with cfg.seed (inside
@@ -41,7 +41,7 @@ def run_grid(X_train: np.ndarray, y_train: np.ndarray, X_val: np.ndarray, y_val:
     rows, runs = [], []
     for spec in grid_trials(cfg):
         if spec["batch_size"] != "full":
-            raise ValueError("only full-batch trials are allowed (lab protocol)")
+            raise ValueError("only full-batch trials are allowed (course protocol)")
         res = train_from_config(X_train, y_train, X_val, y_val, cfg.mlp_baseline, seed=cfg.seed,
                                 hidden=spec["width"], lr=spec["lr"])
         p_val = predict_proba(res.model, X_val)

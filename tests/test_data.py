@@ -1,4 +1,4 @@
-"""M1 tests: leakage guard, label, validation, split, derived features, scaler, EDA bands.
+"""Data tests: leakage guard, label, validation, split, derived features, scaler, EDA bands.
 
 Numbers in the hand-made examples are checked by hand in the comments.
 """

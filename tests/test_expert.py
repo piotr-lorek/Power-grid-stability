@@ -1,4 +1,4 @@
-"""M3 tests: facts, rule support/acceptance, engine conflict resolution, freeze guards."""
+"""Expert-system tests: facts, rule support/acceptance, engine conflict resolution, freeze guards."""
 
 import itertools
 
@@ -40,14 +40,14 @@ def row(cfg, row_id=0, y=1, **values):
 
 
 def real_rules(cfg):
-    """The frozen M3 rule base (R1, R4 -> 1 ; R2 -> 0), read from rules.json when present."""
+    """The frozen rule base (R1, R4 -> 1 ; R2 -> 0), read from rules.json when present."""
     frozen = cfg.paths.outputs_dir / "models" / "rules.json"
     if frozen.exists():
         return load_rules(frozen)
     return [r for r in candidate_rules(cfg) if r.id in {"R1", "R2", "R4"}]
 
 
-# --- Engine (spec EXPERT_SYSTEM.md §5) ---------------------------------------
+# --- Engine ---------------------------------------
 
 def test_row_satisfying_only_r1(cfg):
     es = ExpertSystem(TH, real_rules(cfg), cfg)
