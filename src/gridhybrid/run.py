@@ -1,4 +1,6 @@
-"""CLI mirror of the notebook: ``python -m gridhybrid.run --stage data|eda|all``."""
+"""CLI mirror of the notebook: ``python -m gridhybrid.run --stage data|eda|...|all``.
+
+``--stage all`` also writes the report. ``--output-dir DIR`` keeps a rerun out of the frozen folders."""
 
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ from gridhybrid.constants import FROZEN_HINT, UNCERTAIN
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
 from gridhybrid.expert.engine import ExpertSystem
+from gridhybrid.report import write_report
 
 
 @dataclass
@@ -405,6 +408,77 @@ def cfg_tuned_lr(cfg: Config) -> float:
     return float(_tuned_settings(cfg)["learning_rate"])
 
 
+def _print_data(result: DataStageResult) -> None:
+    print("Data manifest:", json.dumps({k: result.manifest[k] for k in
+          ("sha256", "n_rows", "exact_duplicates", "permutation_key_duplicates")}))
+    print("\nSplit counts:\n", result.split_counts.to_string(index=False))
+
+
+def _print_eda(cfg: Config, result: DataStageResult) -> None:
+    eda_result = run_eda_stage(cfg, result)
+    print("\nDirection table (train):\n", eda_result.directions.round(4).to_string(index=False))
+    for agg, (rate, _count) in eda_result.heatmaps.items():
+        print(f"\nUnstable rate, tau_c_{agg} (rows) x g_c_{agg} (cols), train:\n", rate.round(3).to_string())
+    plt.close("all")
+
+
+def _print_baseline(cfg: Config, result: DataStageResult) -> None:
+    mlp_result = run_baseline_stage(cfg, result)
+    last = mlp_result.history.iloc[-1]
+    print(f"\nBaseline MLP: {int(last['epoch'])} epochs, final train BCE {last['train_loss']:.4f}, "
+          f"val BCE {last['val_loss']:.4f}")
+    print("Validation metrics:", {k: round(v, 4) for k, v in mlp_result.val_metrics.items()})
+
+
+def _print_expert(cfg: Config, result: DataStageResult) -> None:
+    ex = run_expert_stage(cfg, result)
+    cols = ["rule", "if", "then", "support", "support_pct", "precision", "lift", "decision"]
+    print("\nRule support (train):\n", ex.support_train[cols].round(4).to_string(index=False))
+    print("\nRule support (val, transparency only):\n", ex.support_val[cols[:-1]].round(4).to_string(index=False))
+    print("\nFrozen rule base:\n" + expert_rules.rules_to_markdown(ex.system.rules, cfg))
+    for s, summ in ex.summaries.items():
+        print(f"Expert {s}:", {k: round(v, 4) if isinstance(v, float) else v for k, v in summ.items()})
+
+
+def _print_hybrid(cfg: Config) -> None:
+    hy = run_hybrid_stage(cfg)
+    print("\nValidation sanity table (not the test results):\n", hy.sanity_val.round(4).to_string(index=False))
+    print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
+
+
+def _print_tuning(cfg: Config, result: DataStageResult) -> None:
+    tu = run_tuning_stage(cfg, result)
+    trials = tu.grid.trials.drop(columns="runtime_s").round(4)
+    print("\nTuning trials (validation):\n", trials.to_string(index=False))
+    print(f"Trial 0 reproduces the baseline: val macro-F1 {tu.baseline_val_macro_f1:.4f}")
+    sel = tu.grid.trials.iloc[tu.grid.selected]
+    print(f"Selected trial {int(sel['trial'])}: width {int(sel['width'])}, lr {sel['lr']}, "
+          f"val macro-F1 {sel['val_macro_f1']:.4f}")
+    th = run_hybrid_stage(cfg, mlp_name="tuned_mlp", hybrid_name="tuned_hybrid")
+    print("\nValidation sanity table, tuned (not the test results):\n",
+          th.sanity_val.round(4).to_string(index=False))
+    print("\nTuned hybrid reasons (val):\n", th.reasons_val.to_string())
+
+
+def _print_evaluation(cfg: Config, result: DataStageResult) -> None:
+    ev = run_evaluation_stage(cfg, result)
+    print("\n" + metrics.results_markdown(ev.results_test, "Table 1 - test set (headline)"))
+    print(metrics.results_markdown(ev.results_val, "Supplementary - validation set"))
+    print("Baseline -> tuned hybrid (test):\n", ev.delta.to_string(index=False))
+    print("\nOutcome transitions (rows baseline, columns tuned):\n", ev.transitions.to_string())
+    print("\nTransition counts:", ev.transition_counts)
+    print("\n" + ev.worked_cases)
+    print("Post-hoc, rules switched off:\n", run_rules_check(cfg).table[
+        ["split", "label", "decided", "accuracy_decided", "incorrect", "pos_missed", "false_alarms"]
+    ].round(4).to_string(index=False), "\n")
+    print("Post-hoc |stab| by outcome (test):\n", ev.posthoc_stab.round(4).to_string(index=False))
+    plt.close("all")
+
+
+def _print_report(cfg: Config) -> None:
+    print(f"\nReport written to {write_report(cfg)}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", default="all",
@@ -415,64 +489,25 @@ def main(argv: list[str] | None = None) -> None:
                              "frozen default folders")
     args = parser.parse_args(argv)
     cfg = load_config(args.config, output_dir=args.output_dir)
+    stage = args.stage
 
     result = run_data_stage(cfg)
     pd.set_option("display.width", 140)
-    print("Data manifest:", json.dumps({k: result.manifest[k] for k in
-          ("sha256", "n_rows", "exact_duplicates", "permutation_key_duplicates")}))
-    print("\nSplit counts:\n", result.split_counts.to_string(index=False))
-    if args.stage in ("eda", "all"):
-        eda_result = run_eda_stage(cfg, result)
-        print("\nDirection table (train):\n", eda_result.directions.round(4).to_string(index=False))
-        for agg, (rate, _count) in eda_result.heatmaps.items():
-            print(f"\nUnstable rate, tau_c_{agg} (rows) x g_c_{agg} (cols), train:\n",
-                  rate.round(3).to_string())
-        plt.close("all")
-    if args.stage in ("baseline", "all"):
-        mlp_result = run_baseline_stage(cfg, result)
-        last = mlp_result.history.iloc[-1]
-        print(f"\nBaseline MLP: {int(last['epoch'])} epochs, final train BCE {last['train_loss']:.4f}, "
-              f"val BCE {last['val_loss']:.4f}")
-        print("Validation metrics:", {k: round(v, 4) for k, v in mlp_result.val_metrics.items()})
-    if args.stage in ("expert", "all"):
-        ex = run_expert_stage(cfg, result)
-        cols = ["rule", "if", "then", "support", "support_pct", "precision", "lift", "decision"]
-        print("\nRule support (train):\n", ex.support_train[cols].round(4).to_string(index=False))
-        print("\nRule support (val, transparency only):\n",
-              ex.support_val[cols[:-1]].round(4).to_string(index=False))
-        print("\nFrozen rule base:\n" + expert_rules.rules_to_markdown(ex.system.rules, cfg))
-        for s, summ in ex.summaries.items():
-            print(f"Expert {s}:", {k: round(v, 4) if isinstance(v, float) else v for k, v in summ.items()})
-    if args.stage in ("hybrid", "all"):
-        hy = run_hybrid_stage(cfg)
-        print("\nValidation sanity table (not the test results):\n",
-              hy.sanity_val.round(4).to_string(index=False))
-        print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
-    if args.stage in ("tuning", "all"):
-        tu = run_tuning_stage(cfg, result)
-        trials = tu.grid.trials.drop(columns="runtime_s").round(4)
-        print("\nTuning trials (validation):\n", trials.to_string(index=False))
-        print(f"Trial 0 reproduces the baseline: val macro-F1 {tu.baseline_val_macro_f1:.4f}")
-        sel = tu.grid.trials.iloc[tu.grid.selected]
-        print(f"Selected trial {int(sel['trial'])}: width {int(sel['width'])}, lr {sel['lr']}, "
-              f"val macro-F1 {sel['val_macro_f1']:.4f}")
-        th = run_hybrid_stage(cfg, mlp_name="tuned_mlp", hybrid_name="tuned_hybrid")
-        print("\nValidation sanity table, tuned (not the test results):\n",
-              th.sanity_val.round(4).to_string(index=False))
-        print("\nTuned hybrid reasons (val):\n", th.reasons_val.to_string())
-    if args.stage in ("evaluate", "all"):
-        ev = run_evaluation_stage(cfg, result)
-        print("\n" + metrics.results_markdown(ev.results_test, "Table 1 - test set (headline)"))
-        print(metrics.results_markdown(ev.results_val, "Supplementary - validation set"))
-        print("Baseline -> tuned hybrid (test):\n", ev.delta.to_string(index=False))
-        print("\nOutcome transitions (rows baseline, columns tuned):\n", ev.transitions.to_string())
-        print("\nTransition counts:", ev.transition_counts)
-        print("\n" + ev.worked_cases)
-        print("Post-hoc, rules switched off:\n", run_rules_check(cfg).table[
-            ["split", "label", "decided", "accuracy_decided", "incorrect", "pos_missed", "false_alarms"]
-        ].round(4).to_string(index=False), "\n")
-        print("Post-hoc |stab| by outcome (test):\n", ev.posthoc_stab.round(4).to_string(index=False))
-        plt.close("all")
+    _print_data(result)
+    if stage in ("eda", "all"):
+        _print_eda(cfg, result)
+    if stage in ("baseline", "all"):
+        _print_baseline(cfg, result)
+    if stage in ("expert", "all"):
+        _print_expert(cfg, result)
+    if stage in ("hybrid", "all"):
+        _print_hybrid(cfg)
+    if stage in ("tuning", "all"):
+        _print_tuning(cfg, result)
+    if stage in ("evaluate", "all"):
+        _print_evaluation(cfg, result)
+    if stage == "all":
+        _print_report(cfg)
 
 
 if __name__ == "__main__":
