@@ -15,6 +15,7 @@ from gridhybrid.symmetric import (
     SymmetricNet,
     augment_orderings,
     consumer_permutations,
+    count_parameters,
     fit_augmented_mlp,
     fit_plain_mlp,
     fit_symmetric,
@@ -306,3 +307,10 @@ def test_fit_plain_mlp_trains_on_the_rows_as_given_and_is_deterministic(cfg, mon
     b = fit_plain_mlp(Xt, yt, Xv, yv, NAMES, small, seed=4)
     np.testing.assert_array_equal(a.predict_proba(Xv), b.predict_proba(Xv))
     assert flip_rate(a.predict, Xv, NAMES) > 0.0          # no symmetry was built in or trained in
+
+
+def test_parameter_counts_by_hand():
+    # plain: 11*64+64 + 64*64+64 + 64+1 = 768 + 4160 + 65
+    assert count_parameters(PlainMLP(len(NAMES), (64, 64))) == 4993
+    # symmetric: phi 5*64+64 + 64*64+64 = 384 + 4160, rho 66*64+64 + 64+1 = 4288 + 65
+    assert count_parameters(SymmetricNet(64)) == 8897

@@ -159,6 +159,11 @@ class PlainMLP(nn.Module):
         return self.net(x)
 
 
+def count_parameters(model: nn.Module) -> int:
+    """Number of trainable parameters."""
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
 # --- training -------------------------------------------------------------------------------
 
 @dataclass
