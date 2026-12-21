@@ -156,3 +156,15 @@ def test_failed_claims_in_the_default_folder_exit_with_an_error(tmp_path, capsys
     assert str(exc.value).startswith("error: The report text describes the published configuration")
     assert (tmp_path / "outputs" / "tables" / "results_test.csv").exists()
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_wrap_prose_wraps_text_but_leaves_tables_and_code():
+    from gridhybrid.report.build import MAX_COLS, wrap_prose
+
+    long = " ".join(["word"] * 40)  # 199 characters
+    table = "| " + " | ".join(["cell"] * 40) + " |"
+    out = wrap_prose(f"{long}\n\n- {long}\n\n{table}\n\n```\n{long}\n```")
+    lines = out.split("\n")
+    assert max(len(x) for x in lines if x != long and x != table) <= MAX_COLS
+    assert lines.count(long) == 1 and table in lines  # only the fenced copy is untouched
+    assert any(x.startswith("  word") for x in lines)  # list item continuation is indented
