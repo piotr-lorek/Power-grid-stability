@@ -64,9 +64,11 @@ The pins in `requirements.txt` are needed to reproduce the published weights: ot
 different weights, and the pipeline then stops at the frozen-weights check. With other versions, use
 `gridhybrid --stage all --output-dir <dir>` to rerun into a fresh folder.
 
-The pipeline and the notebook re-verify the frozen artefacts (split, scaler, rules, weights) instead of overwriting
-them. A PyTorch CPU build is enough; the full run takes about 10 s. On a CPU-only machine, install the CPU build of
-torch first, as described at the top of `requirements.txt`.
+The split, fact thresholds, rules and MLP weights are frozen: the pipeline checks them and never overwrites them.
+The scaler, feature table, tables, figures, logs and report are regenerated in place. On another machine some of these
+(the settings JSON, the torch version line in the report, PNG bytes) can differ slightly in `git status`, so
+`gridhybrid --stage all --output-dir <dir>` leaves the tree untouched. A PyTorch CPU build is enough; the full run takes
+about 10 s. On a CPU-only machine, install the CPU build of torch first, as described at the top of `requirements.txt`.
 
 ## Layout
 
