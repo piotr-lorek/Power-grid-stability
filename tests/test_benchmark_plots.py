@@ -48,6 +48,10 @@ def test_model_comparison_plots_means_and_sds_best_on_top(cfg):
     xs, ys = ax.lines[0].get_xdata(), ax.lines[0].get_ydata()
     assert list(xs) == pytest.approx([0.91, 0.97]) and list(ys) == [0, 1]          # best model has the top row
     assert [t.get_text() for t in ax.get_yticklabels()] == ["tuned MLP", "symmetric net"]
+    fig.canvas.draw()
+    for pos, tick in zip(ax.get_xticks(), ax.get_xticklabels(), strict=True):
+        if ax.get_xlim()[0] <= pos <= ax.get_xlim()[1]:
+            assert tick.get_text() == f"{100 * pos:.0f}%" and float(tick.get_text()[:-1]) == pytest.approx(100 * pos)
     _assert_png(cfg, "bench_model_comparison.png")
 
 
