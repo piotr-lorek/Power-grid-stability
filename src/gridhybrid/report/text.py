@@ -345,4 +345,6 @@ def appendix(a: Artefacts, c: Context) -> str:
   the notebooks top to bottom. Seed {a.base['seed']}. Python {v['python']}, torch {v['torch']},
   numpy {v['numpy']}, pandas {v['pandas']}, scikit-learn {v['scikit-learn']}.
 - Each design decision is stated with its reason in the section where it applies. No rule, threshold or
-  hyperparameter was changed after the test set was scored."""
+  hyperparameter of the original five systems was changed after the test set was scored. This does not hold for the
+  extended study (section 7): the test scores of the published split were seen while its symmetric design and settings
+  were explored, which is why its benchmark leaves that split out."""

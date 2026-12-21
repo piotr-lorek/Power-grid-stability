@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import textwrap
 from pathlib import Path
 
 from gridhybrid.config import Config
@@ -13,6 +15,50 @@ from gridhybrid.report.context import make_context
 
 class ClaimCheckError(AssertionError):
     """A qualitative sentence of the report no longer matches the results."""
+
+
+MAX_COLS = 120  # report prose is wrapped to this width; tables, fenced code, links and images are left alone
+_ITEM = re.compile(r"\s*(- |\d+\. )")
+
+
+def _wrap_unit(unit: list[str]) -> list[str]:
+    if max(len(x) for x in unit) <= MAX_COLS or "http" in " ".join(unit):
+        return unit
+    if any(x.lstrip().startswith(("|", "#", "!", "```", "    ")) for x in unit):
+        return unit
+    m = _ITEM.match(unit[0])
+    indent = m.group(0) if m else ""
+    body = " ".join(x.strip() for x in unit)[len(indent.strip()):].strip() if m else " ".join(x.strip() for x in unit)
+    return textwrap.wrap(body, MAX_COLS, initial_indent=indent, subsequent_indent=" " * len(indent),
+                         break_long_words=False, break_on_hyphens=False)
+
+
+def wrap_prose(markdown: str) -> str:
+    """Wrap over-long prose paragraphs and list items to ``MAX_COLS`` columns."""
+    out: list[str] = []
+    unit: list[str] = []
+    fenced = False
+
+    def flush() -> None:
+        if unit:
+            out.extend(_wrap_unit(unit))
+            unit.clear()
+
+    for line in markdown.split("\n"):
+        if line.startswith("```"):
+            flush()
+            fenced = not fenced
+            out.append(line)
+        elif fenced or not line.strip():
+            flush()
+            out.append(line)
+        elif _ITEM.match(line):
+            flush()
+            unit.append(line)
+        else:
+            unit.append(line)
+    flush()
+    return "\n".join(out)
 
 
 def build_report(cfg: Config) -> str:
@@ -40,7 +86,7 @@ def build_report(cfg: Config) -> str:
         text.conclusion(a, c, b),
         text.appendix(a, c),
     ]
-    return "\n\n".join(sections) + "\n"
+    return wrap_prose("\n\n".join(sections)) + "\n"
 
 
 def write_report(cfg: Config, path: str | Path | None = None) -> Path:
