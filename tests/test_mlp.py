@@ -157,3 +157,15 @@ def test_runtime_only_changes_keep_existing_records(cfg, tmp_path):
     write_log_keep_runtime(pd.DataFrame({"trial": [0], "f1": [0.8], "runtime_s": [0.1]}), log)
     write_log_keep_runtime(pd.DataFrame({"trial": [0], "f1": [0.8], "runtime_s": [0.9]}), log)
     assert pd.read_csv(log)["runtime_s"].tolist() == [0.1]
+
+
+def test_settings_json_does_not_mention_the_extended_section(tmp_path):
+    import json
+
+    from gridhybrid.train import write_settings_json
+
+    cfg = load_config()
+    path = tmp_path / "settings.json"
+    write_settings_json(path, cfg.mlp_baseline, {"val": 0.5})
+    assert set(json.loads(path.read_text(encoding="utf-8"))) == {
+        *cfg.mlp_baseline.__dataclass_fields__, "val", "library_versions", "loss_logging"}
