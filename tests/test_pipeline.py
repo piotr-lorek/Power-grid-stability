@@ -4,8 +4,8 @@ import json
 
 import pandas as pd
 import pytest
-
 from conftest import run_pipeline, write_config
+
 from gridhybrid import data, hybrid, run
 from gridhybrid.config import load_config
 from gridhybrid.metrics import SYSTEMS
