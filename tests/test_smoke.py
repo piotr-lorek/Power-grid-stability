@@ -43,7 +43,6 @@ def test_baseline_mlp_matches_lab(cfg):
     assert m.epochs == 200
     assert m.batch_size is None  # full batch
     assert m.early_stopping is False
-    assert m.loss == "bce" and m.output == "sigmoid"
 
 
 def test_hybrid_thresholds_fixed_by_course(cfg):

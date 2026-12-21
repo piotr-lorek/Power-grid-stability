@@ -1,9 +1,5 @@
 {
   "hidden_width": 16,
-  "activation": "relu",
-  "output": "sigmoid",
-  "loss": "bce",
-  "optimizer": "adam",
   "learning_rate": 0.001,
   "betas": [
     0.9,

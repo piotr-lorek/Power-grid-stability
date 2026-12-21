@@ -46,13 +46,11 @@ plots:
   figures_dir: outputs/figures
 
 # --- MLP: exactly the lab5 set-up ------------------------------------------
+# Fixed in code, not configurable: Linear -> ReLU -> Linear -> sigmoid, nn.BCELoss,
+# Adam (lr and betas below), full-batch training. See src/gridhybrid/mlp.py and train.py.
 mlp:
   baseline:
     hidden_width: 16
-    activation: relu
-    output: sigmoid
-    loss: bce                       # nn.BCELoss on sigmoid outputs, as in the lab
-    optimizer: adam
     learning_rate: 0.001
     betas: [0.9, 0.999]
     epochs: 200                     # fixed, full run
@@ -68,11 +66,9 @@ mlp:
 # Full-batch lab training has no batch size, so the grid is width x lr
 # (4 trials). No batch-size axis, so every trial stays identical to the lab.
 tuning:
-  method: grid
   hidden_widths: [16, 32]
   learning_rates: [0.001, 0.01]
   batch_sizes: [null]               # null = full batch
-  loop_order: [hidden_width, learning_rate, batch_size]
   selection_metric: val_macro_f1
   selection_threshold: 0.50
   tie_round_decimals: 4

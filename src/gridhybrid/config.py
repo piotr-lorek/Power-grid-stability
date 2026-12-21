@@ -78,10 +78,6 @@ class PlotsConfig:
 @dataclass(frozen=True)
 class MLPConfig:
     hidden_width: int
-    activation: str
-    output: str
-    loss: str
-    optimizer: str
     learning_rate: float
     betas: tuple[float, float]
     epochs: int
@@ -92,11 +88,9 @@ class MLPConfig:
 
 @dataclass(frozen=True)
 class TuningConfig:
-    method: str
     hidden_widths: tuple[int, ...]
     learning_rates: tuple[float, ...]
     batch_sizes: tuple[int | None, ...]
-    loop_order: tuple[str, ...]
     selection_metric: str
     selection_threshold: float
     tie_round_decimals: int
@@ -213,10 +207,6 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
     m = raw["mlp"]["baseline"]
     mlp = MLPConfig(
         hidden_width=int(m["hidden_width"]),
-        activation=m["activation"],
-        output=m["output"],
-        loss=m["loss"],
-        optimizer=m["optimizer"],
         learning_rate=float(m["learning_rate"]),
         betas=(float(m["betas"][0]), float(m["betas"][1])),
         epochs=int(m["epochs"]),
@@ -226,11 +216,9 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
     )
     t = raw["tuning"]
     tuning = TuningConfig(
-        method=t["method"],
         hidden_widths=tuple(int(w) for w in t["hidden_widths"]),
         learning_rates=tuple(float(lr) for lr in t["learning_rates"]),
         batch_sizes=tuple(None if b is None else int(b) for b in t["batch_sizes"]),
-        loop_order=_tuple(t["loop_order"]),
         selection_metric=t["selection_metric"],
         selection_threshold=float(t["selection_threshold"]),
         tie_round_decimals=int(t["tie_round_decimals"]),
