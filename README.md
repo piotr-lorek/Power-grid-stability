@@ -40,7 +40,7 @@ Power-grid-stability/
 ├── CLAUDE.md                 # imports AGENTS.md for Claude Code
 ├── README.md
 ├── requirements.txt          # pinned to the shared intro-to-ai .venv
-├── pytest.ini                # puts src/ on the path for tests
+├── pyproject.toml            # package metadata, pytest and ruff settings
 ├── configs/default.yaml      # every seed, fraction, threshold and grid lives here
 ├── data/
 │   ├── raw/                  # Data_for_UCI_named.csv (git-ignored)

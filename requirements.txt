@@ -1,5 +1,8 @@
-# Python 3.12. Pins match the environment the submitted results were produced with.
-# For a CPU-only torch wheel on a fresh machine, add:
+# Exact versions used to produce the published outputs (Python 3.12).
+# Includes the dev and notebook extras of pyproject.toml.
+# Install with: pip install -r requirements.txt
+# The published outputs were made with torch 2.15.0+cu132. On a CPU-only machine,
+# add this line at the top of the file before installing:
 #   --extra-index-url https://download.pytorch.org/whl/cpu
 numpy==2.5.4
 pandas==3.1.0
