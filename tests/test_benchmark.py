@@ -2,6 +2,8 @@
 
 import dataclasses
 import math
+import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -74,10 +76,36 @@ def test_paired_counts_wins_ties_and_losses_with_direction():
 
 def test_benchmark_config_values_and_coverage_grid():
     b = load_config().benchmark
-    assert len(b.seeds) == 10 and 42 in b.seeds
+    assert len(b.seeds) == 10 and 42 not in b.seeds          # 42 is the published split
     assert (b.tuned_hidden_width, b.tuned_learning_rate) == (32, 0.01)
     assert b.coverages[0] == 0.5 and b.coverages[-1] == 1.0 and len(b.coverages) == 11
     assert b.coverages[1] == 0.55
+
+
+# --- the published split ---------------------------------------------------------------------------
+
+def _pinned_torch() -> str:
+    text = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text(encoding="utf-8")
+    return re.search(r"^torch==(\S+)$", text, re.M).group(1)
+
+
+@pytest.mark.skipif(torch.__version__.split("+")[0] != _pinned_torch(),
+                    reason="published results were made with the torch version pinned in requirements.txt")
+def test_benchmark_fit_reproduces_the_published_course_and_tuned_mlp_counts():
+    """On the published split (seed 42, from the committed feature table) the benchmark's course and tuned MLPs
+    must give the correct / missed / false-alarm counts of outputs/tables/results_test.csv."""
+    cfg = load_config()
+    table = pd.read_parquet(cfg.paths.processed_dir / "features_original_units.parquet")
+    part = {s: table[table["split"] == s].reset_index(drop=True) for s in data.SPLITS}
+    fit = bm.fit_split(cfg, part["train"], part["val"], cfg.seed)
+    X, y = part["test"][list(cfg.data.raw_inputs)].to_numpy(), part["test"]["y"].to_numpy()
+    published = pd.read_csv(cfg.paths.outputs_dir / "tables" / "results_test.csv").set_index("system")
+    for model, system in ((bm.COURSE, "baseline_mlp"), (bm.TUNED, "tuned_mlp")):
+        pred = (fit.proba[model](X) >= 0.5).astype(int)
+        row = published.loc[system]
+        assert int((pred == y).sum()) == row["correct"]
+        assert int(((y == 1) & (pred == 0)).sum()) == row["pos_missed"]
+        assert int(((y == 0) & (pred == 1)).sum()) == row["false_alarms"]
 
 
 # --- permutation importance and the 15-feature predictors ------------------------------------

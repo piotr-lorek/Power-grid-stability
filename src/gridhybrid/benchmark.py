@@ -57,6 +57,7 @@ IMPORTANCE_GROUPS = {
 THRESHOLD = 0.5
 ABSTENTION_COLUMNS = ["seed", "model", "rule_set", "coverage", "accuracy_decided", "n_missed",
                       "mlp_same_coverage_accuracy", "n_decided", "error"]
+COUNT_METRICS = {"n_missed", "false_alarms"}
 LOWER_IS_BETTER = {"brier", "ece", "n_missed", "false_alarms", "flip_rate"}
 
 
@@ -349,12 +350,15 @@ def summarise(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         add("importance", "symmetric_net", group, g["accuracy_drop"])
 
     by_seed = models.set_index(["model", "seed"])
-    for metric in models.columns[2:]:
-        if metric == "flip_rate":
-            continue
-        rows.append(_paired("paired", f"{SYMMETRIC} vs {TUNED}", metric, by_seed.loc[SYMMETRIC][metric],
-                            by_seed.loc[TUNED][metric], metric in LOWER_IS_BETTER))
-    for (name, rule_set), g in ab[ab["model"].isin(HYBRID_MODELS)].groupby(["model", "rule_set"], sort=False):
+    for other in (TUNED, AUGMENTED):
+        for metric in models.columns[2:]:
+            if metric == "flip_rate":
+                continue
+            rows.append(_paired("paired", f"{SYMMETRIC} vs {other}", metric, by_seed.loc[SYMMETRIC][metric],
+                                by_seed.loc[other][metric], metric in LOWER_IS_BETTER))
+    # rule set "none" is the same cases as the model alone by construction, so it is not compared
+    with_rules = ab[ab["model"].isin(HYBRID_MODELS) & (ab["rule_set"] != "none")]
+    for (name, rule_set), g in with_rules.groupby(["model", "rule_set"], sort=False):
         g = g.set_index("seed")
         rows.append(_paired("paired", f"{name}/{rule_set}: hybrid vs model alone at the same coverage",
                             "accuracy_decided", g["accuracy_decided"], g["mlp_same_coverage_accuracy"], False))
@@ -369,6 +373,11 @@ def _md(df: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
+def _digits(metric: str) -> int:
+    """Counts are shown with 1 decimal, rates with 4."""
+    return 1 if metric in COUNT_METRICS else 4
+
+
 def _ms(mean: float, sd: float, digits: int = 4) -> str:
     if np.isnan(mean):
         return "n/a"
@@ -380,7 +389,7 @@ def _wide(section: pd.DataFrame, label: str, column: Callable[[str], str] = str,
     """One row per ``subject``, one column per metric, cells "mean ± sd" (rounded here only)."""
     rows = []
     for subject, g in section.groupby("subject", sort=False):
-        cells = {column(m): _ms(r["mean"], r["sd"] if sd else float("nan"))
+        cells = {column(m): _ms(r["mean"], r["sd"] if sd else float("nan"), _digits(m))
                  for m, r in g.set_index("metric").iterrows()}
         rows.append({label: subject, **cells})
     return pd.DataFrame(rows)
@@ -392,13 +401,15 @@ def summary_markdown(cfg: Config, tables: dict[str, pd.DataFrame], summary: pd.D
     seeds = cfg.benchmark.seeds
     out = [f"# Multi-seed benchmark ({len(seeds)} seeds)", "",
            f"Seeds {seeds[0]} to {seeds[-1]}. Each seed has its own stratified 60/20/20 split, every model is "
-           "refitted on that split's training rows and scored on its test rows. Mean ± sd over seeds.", "",
+           "refitted on that split's training rows and scored on its test rows. Mean ± sd over seeds. "
+           "The splits redraw the same 10,000 rows, so the seeds are not independent and the sd understates "
+           "the uncertainty about new data.", "",
            "## Models (test rows)", "", _md(_wide(sec["models"], "model"))]
 
     p = sec["paired"]
     paired = pd.DataFrame({
         "comparison": p["subject"], "metric": p["metric"],
-        "mean difference": [_ms(m, s) for m, s in zip(p["mean"], p["sd"], strict=True)],
+        "mean difference": [_ms(m, s, _digits(k)) for m, s, k in zip(p["mean"], p["sd"], p["metric"], strict=True)],
         "wins": [f"{w} of {n}" for w, n in zip(p["wins"], p["n"], strict=True)],
         "ties": p["ties"], "losses": p["losses"]})
     out += ["", "## Paired comparisons", "",

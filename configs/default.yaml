@@ -141,7 +141,9 @@ extended:
 # test rows. No model selection here: all settings below are fixed. Early stopping of the extended
 # models uses that split's validation rows. Results go to outputs/benchmark/ and are regenerated.
 benchmark:
-  seeds: [42, 43, 44, 45, 46, 47, 48, 49, 50, 51]   # seed 42 is the published split
+  # Seed 42 is left out on purpose: it is the published split, on which the symmetric net was explored
+  # and the tuned MLP was selected. The 10 splits below are new, but they redraw the same 10,000 rows.
+  seeds: [43, 44, 45, 46, 47, 48, 49, 50, 51, 52]
   workers: 5                        # parallel seeds; the results do not depend on this number
   torch_threads: 1                  # torch threads per seed run, also with one worker
   tuned_mlp:                        # the published tuning winner (course set-up, width x lr grid)
