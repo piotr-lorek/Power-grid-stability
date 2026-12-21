@@ -191,6 +191,32 @@ class ExtendedConfig:
 
 
 @dataclass(frozen=True)
+class BenchmarkConfig:
+    seeds: tuple[int, ...]
+    workers: int
+    torch_threads: int
+    tuned_hidden_width: int
+    tuned_learning_rate: float
+    logreg_c: float
+    logreg_max_iter: int
+    hgb_max_iter: int
+    hgb_learning_rate: float
+    hgb_max_leaf_nodes: int
+    ece_bins: int
+    coverage_start: float
+    coverage_stop: float
+    coverage_step: float
+    boundary_bins: int
+    importance_repeats: int
+
+    @property
+    def coverages(self) -> tuple[float, ...]:
+        """start, start+step, ..., stop (rounded to avoid float drift)."""
+        n = int(round((self.coverage_stop - self.coverage_start) / self.coverage_step))
+        return tuple(round(self.coverage_start + k * self.coverage_step, 10) for k in range(n + 1))
+
+
+@dataclass(frozen=True)
 class Config:
     seed: int
     paths: PathsConfig
@@ -206,6 +232,7 @@ class Config:
     expert: ExpertConfig
     hybrid: HybridConfig
     extended: ExtendedConfig
+    benchmark: BenchmarkConfig
 
     @property
     def mlp_inputs(self) -> tuple[str, ...]:
@@ -331,6 +358,20 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
             stable_quantile_step=float(dg["stable_quantile_step"]),
             min_stable_precision=float(dg["min_stable_precision"])),
     )
+    b = raw["benchmark"]
+    benchmark = BenchmarkConfig(
+        seeds=tuple(int(v) for v in b["seeds"]), workers=int(b["workers"]),
+        torch_threads=int(b["torch_threads"]),
+        tuned_hidden_width=int(b["tuned_mlp"]["hidden_width"]),
+        tuned_learning_rate=float(b["tuned_mlp"]["learning_rate"]),
+        logreg_c=float(b["logistic_regression"]["c"]), logreg_max_iter=int(b["logistic_regression"]["max_iter"]),
+        hgb_max_iter=int(b["hist_gradient_boosting"]["max_iter"]),
+        hgb_learning_rate=float(b["hist_gradient_boosting"]["learning_rate"]),
+        hgb_max_leaf_nodes=int(b["hist_gradient_boosting"]["max_leaf_nodes"]),
+        ece_bins=int(b["ece_bins"]), coverage_start=float(b["risk_coverage"]["start"]),
+        coverage_stop=float(b["risk_coverage"]["stop"]), coverage_step=float(b["risk_coverage"]["step"]),
+        boundary_bins=int(b["boundary_bins"]), importance_repeats=int(b["importance_repeats"]),
+    )
     return Config(
         seed=int(raw["seed"]),
         paths=paths,
@@ -346,6 +387,7 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
         expert=expert,
         hybrid=hybrid,
         extended=extended,
+        benchmark=benchmark,
     )
 
 
@@ -370,6 +412,12 @@ def _validate(cfg: Config) -> None:
     if not (0.0 < d.stable_quantile_start <= d.stable_quantile_stop < d.quantile_unstable < 1.0
             and d.stable_quantile_step > 0 and 0.0 < d.min_stable_precision <= 1.0 and grid):
         raise ValueError("extended.delay_gain: need 0 < start <= stop < quantile_unstable < 1, step > 0")
+    b = cfg.benchmark
+    if (not b.seeds or len(set(b.seeds)) != len(b.seeds) or min(b.workers, b.torch_threads, b.ece_bins,
+                                                                 b.importance_repeats) < 1 or b.boundary_bins < 2):
+        raise ValueError("benchmark: need distinct seeds, workers/threads/bins/repeats >= 1, boundary_bins >= 2")
+    if not (0.0 < b.coverage_start <= b.coverage_stop <= 1.0 and b.coverage_step > 0):
+        raise ValueError("benchmark.risk_coverage: need 0 < start <= stop <= 1 and step > 0")
     unknown = set(cfg.eda.direction_features) - set(cfg.mlp_inputs)
     if unknown:
         raise ValueError(f"EDA features not among the inputs: {sorted(unknown)}")
