@@ -10,14 +10,15 @@ baselines and IF-THEN expert rules, alone and in a hybrid that may send a case t
 
 ## Finding
 
-**Compared with an equally trained plain MLP, using the consumer symmetry cuts errors by 43 %** (95.5 % to 97.4 % test
-accuracy, better on all 10 splits). The three consumers are interchangeable, so the answer must not change when they are
-reordered, and the symmetric network has this built in. Over the tuned course-protocol MLP (94.3 %) the full gain is
-3.1 points: about 1.2 come from better training and a larger network, and 1.9 from the symmetry. Training the plain MLP
-on reordered copies of the data gets close (97.0 %; the symmetric net is ahead on 8 of 10 splits), so the credit goes to
-using the symmetry, not to one architecture. **The rules add readability, not accuracy:** at equal coverage no hybrid
-beats its own model on average, and a rule gives a reason only where it fires (about 30 % of the cases for the original
-rules).
+**Compared with an equally trained plain MLP, using the consumer symmetry cuts errors by 43 % on average** (95.5 % to
+97.4 % test accuracy, better on all 10 splits). The three consumers are interchangeable, so the answer must not change
+when they are reordered, and the symmetric network has this built in. Over the tuned course-protocol MLP (94.3 %) the
+full gain is 3.1 points: about 1.2 come from better training, size and inputs (this step also changes the 15 features to
+the 11 raw columns), and 1.9 from the symmetry. Training the plain MLP on reordered copies of the data gets close
+(97.0 %; the symmetric net is ahead on 8 of 10 splits), so the credit goes to using the symmetry, not to one
+architecture.
+**The rules add readability, not accuracy:** at equal coverage no hybrid beats its own model on average, and a rule
+gives a reason only where it fires (about 30 % of the cases for the original rules).
 
 ![Test accuracy per model](outputs/figures/bench_model_comparison.png)
 
@@ -54,7 +55,8 @@ unstable, with reviewed ones kept in the denominator.
 
 Tuning matters most here: raising the learning rate from 0.001 to 0.01 cuts the hybrid's reviews from 889 to 254. The
 hybrid's gain on decided cases comes from abstaining: the same MLP with the same review band and no rules is more
-accurate on the cases it decides (0.984 vs 0.977 for the tuned model). Details in [`report/report.md`](report/report.md).
+accurate on the cases it decides (0.984 vs 0.977 for the tuned model). Details in
+[`report/report.md`](report/report.md).
 
 ## How it works
 
@@ -64,8 +66,9 @@ accurate on the cases it decides (0.984 vs 0.977 for the tuned model). Details i
   symmetric net's training (the control), the symmetric net, the plain MLP trained on reordered copies, logistic
   regression and gradient boosting.
 - **Rules:** facts from training terciles (slow or fast consumers, sensitive or insensitive consumers, slow or fast
-  producer) feed IF-THEN rules that answer `0`, `1` or `uncertain` and name the rule that fired (where none fires, the hybrid accepts a confident MLP label without a rule-based reason). A second rule cuts
-  the delay-gain sum of tau times gamma.
+  producer) feed IF-THEN rules that answer `0`, `1` or `uncertain` and name the rule that fired (where none fires, the
+  hybrid accepts a confident MLP label without a rule-based reason). A second rule cuts the delay-gain sum of tau times
+  gamma.
 - **Hybrid:** a fixed policy accepts a label when rules and MLP agree or when the rules are silent and the MLP is
   confident (probability at least 0.80 or at most 0.20), and sends everything else to review.
 - **Discipline:** `stab`, `stabf` and `p1` are never inputs; scalers, thresholds and rules are fitted on training rows
@@ -122,9 +125,14 @@ jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb 
 
 ## Limitations
 
-- The symmetric design and the tuned settings were chosen on the published seed-42 split. The 10 benchmark splits
-  redraw the same 10,000 rows, so they are not independent of each other and not a fully independent confirmation.
-  The sd understates the uncertainty about new data.
+- The symmetric design and the tuned settings were chosen on the published seed-42 split, and its test scores were
+  seen while the symmetric design was explored; that is why the benchmark leaves seed 42 out. "No change after the
+  test set was scored" holds only for the original five systems. The 10 benchmark splits redraw the same 10,000 rows,
+  so they are not independent of each other and not a fully independent confirmation. The sd understates the
+  uncertainty about new data.
+- The plain control has 4,993 parameters against 8,897 for the symmetric net, and its settings were chosen for the
+  symmetric net, not tuned for it. The MLP on reordered copies has the same 4,993 parameters and reaches 97.0 %, which
+  supports reading the gain as an effect of the symmetry.
 - The data are simulated with fixed constants, for a four-node star only.
 - The original five systems use one seed, and even the tuned MLP has not converged after the fixed 200 epochs.
 

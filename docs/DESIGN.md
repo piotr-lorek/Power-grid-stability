@@ -26,8 +26,8 @@ How the pipeline is built and why. The numbers quoted here come from files in `o
 - `stab` is used only after freezing, to look at where the errors lie (`outputs/tables/posthoc_stab_test.csv`).
 - Everything that is fitted (scaler, fact thresholds, rule acceptance) uses the training rows only. The scaler is
   refitted and rewritten on every run; the split, thresholds, rules and MLP weights are the frozen artefacts.
-- The test split is scored once, after every stage is frozen. No rule, threshold or hyperparameter is changed
-  after looking at test results.
+- The test split is scored once, after every stage is frozen. No rule, threshold or hyperparameter of the original
+  five systems is changed after looking at test results (the extended study is different, see section 11).
 
 ## 3. Features
 
@@ -143,9 +143,9 @@ All prediction files have `row_id, y_true`, plus:
 - Tuning (learning rate 0.001 → 0.01) cuts reviews on test from 889 to 254 and moves no correct decision to a wrong
   one, but disagreements with the rules rise from 12 to 58.
 - The hybrids are more accurate on the cases they decide, but the same MLP with the same review band and no rules is
-  more accurate still on test (0.984 vs 0.977 tuned; 0.959 vs 0.915 baseline) and level on validation. The gain
-  comes from abstaining. Where a rule fires (about 30 % of cases) the rules add a readable reason, and they add a disagreement flag, and in 52 of the tuned hybrid's 58
-  disagreements the MLP was right.
+  more accurate still on test (0.984 vs 0.977 tuned; 0.959 vs 0.915 baseline) and level on validation. The gain comes
+  from abstaining. Where a rule fires (about 30 % of cases) the rules add a readable reason and a disagreement flag; in
+  52 of the tuned hybrid's 58 disagreements the MLP was right.
 - The rules see consumer means only, never the producer's γ. A case where the slow, sensitive node is the producer
   is invisible to them (the report's Case B).
 
@@ -156,13 +156,15 @@ and changes none of them. All settings are in `configs/default.yaml` under `exte
 
 - **Symmetric net** (`symmetric.py`). The three consumers are interchangeable, so a classifier should not react to their
   order. The net is a Deep Sets model: one shared sub-network `phi` takes `[tau_i, p_i, g_i]` of a consumer plus the
-  producer's `tau1, g1`; the three outputs are summed, and a second network `rho` maps the sum and the producer's
-  values to a logit. Its flip rate under consumer reordering is 0 by construction (`flip_rate` in `outputs/benchmark/models.csv`). Inputs
-  are the 11 raw columns, scaled by a `ConsumerScaler` that gives all consumers the same affine map. Training uses
-  shuffled mini-batches, Adam and early stopping on validation loss.
+  producer's `tau1, g1`; the three outputs are summed, and a second network `rho` maps the sum and the producer's values
+  to a logit. Its flip rate under consumer reordering is 0 by construction (`flip_rate` in
+  `outputs/benchmark/models.csv`). Inputs are the 11 raw columns, scaled by a `ConsumerScaler` that gives all consumers
+  the same affine map. Training uses shuffled mini-batches, Adam and early stopping on validation loss.
 - **Plain MLP control** (`fit_plain_mlp`). The same MLP and training as the symmetric net (11 raw inputs, two layers of
   64 units, mini-batches, early stopping), with no symmetry. It separates the effect of the symmetry from that of
-  better training and size, which the tuned course MLP (16 to 32 units, 200 full-batch epochs) cannot.
+  better training, size and inputs, which the tuned course MLP (16 to 32 units, 200 full-batch epochs, 15 features)
+  cannot. The step from the tuned MLP to the plain MLP changes all three. The plain MLP has 4,993 parameters against
+  8,897 for the symmetric net and is not tuned separately (its settings were chosen for the symmetric net).
 - **MLP on reordered copies** (`fit_augmented_mlp`). The plain MLP trained on all six orderings of every training row.
   It tests whether the symmetry needs a special architecture or only the knowledge of the symmetry.
 - **Delay-gain rule** (`delay_gain.py`). The sum of `tau_i * gamma_i` over the four nodes measures how late and strong
@@ -171,17 +173,19 @@ and changes none of them. All settings are in `configs/default.yaml` under `exte
   fitted on training rows.
 - **Benchmark** (`benchmark.py`, `--stage benchmark`). For each seed in `benchmark.seeds` (43 to 52) a new stratified
   60/20/20 split is drawn, and every model is refitted on that split's training rows and scored on its test rows.
-  `split.csv` is never touched. Validation rows serve only for early stopping. `stab` is read only after fitting, for the
-  post-hoc table by distance to the stability boundary. Results do not depend on the number of workers.
-  Models: logistic regression, gradient boosting, the course MLP, the tuned MLP (width 32, lr 0.01), the plain MLP
-  control, the MLP on reordered copies and the symmetric net. The hybrid policy of section 6 is applied to the tuned MLP and the
+  `split.csv` is never touched. Validation rows serve only for early stopping. `stab` is read only after fitting, for
+  the post-hoc table by distance to the stability boundary. Results do not depend on the number of workers. Models:
+  logistic regression, gradient boosting, the course MLP, the tuned MLP (width 32, lr 0.01), the plain MLP control, the
+  MLP on reordered copies and the symmetric net. The hybrid policy of section 6 is applied to the tuned MLP and the
   symmetric net, each with the original rules refitted on the split and with the delay-gain rule.
 - **Metrics.** Accuracy, macro-F1, ROC AUC, Brier score, expected calibration error (10 equal-width bins), missed
   unstable grids and false alarms. Paired comparisons count seeds won, tied and lost. For abstention, a hybrid is
   compared with its model alone on the same number of cases, taken by largest `|p - 0.5|`.
 - **Honest limits.** The symmetric design and the tuned settings were chosen on the published seed-42 split, which the
-  benchmark leaves out. The 10 splits redraw the same 10,000 rows, so they are not independent of each other and the
-  sd understates the uncertainty about new data. The data are simulated, four-node star only.
+  benchmark leaves out. Its test scores were seen while the symmetric design and its settings were explored, so the rule
+  "nothing changed after looking at the test set" holds only for the original five systems. The 10 splits redraw the
+  same 10,000 rows, so they are not independent of each other and the sd understates the uncertainty about new data. The
+  data are simulated, four-node star only.
 - **Figures.** `bench_*.png` are redrawn from the saved CSVs by `--stage benchmark-figures` without retraining. The
   boundary and importance figures are post hoc analyses, not selection criteria.
 
