@@ -352,14 +352,14 @@ the tuning ranking reflects 200 full-batch steps. The rules see consumer means o
 
 The course work compares five systems on one split. The extension asks two further questions. Does a network that
 treats the three consumers as interchangeable classify better? And do the rules help once the models are stronger?
-Every model below is refitted on 10 new stratified 60/20/20 splits (seeds 43 to 52) and scored
-on each split's test rows; the published split (seed 42) is not used. Mean ± sd over splits.
+Every model below is refitted on 10 new stratified 60/20/20 splits (seeds 43 to 52) and
+scored on each split's test rows; the published split (seed 42) is not used. Mean ± sd over splits.
 
-**Models.** The *symmetric net* passes each consumer (with the producer's values) through one shared sub-network and
-sums the results before a second network decides, so reordering the consumers cannot change its answer. The *MLP on reordered copies* is a plain network trained on all
-orderings of each training case. Logistic regression and gradient boosting are plain references. The *course MLP* and
-the *tuned MLP* use the settings of sections 4 and 6. A second rule, the *delay-gain rule*, cuts the sum of
-τ·γ over the four nodes at training quantiles.
+**Models.** The *symmetric net* passes each consumer (with the producer's values) through one shared sub-network
+and sums the results before a second network decides, so reordering the consumers cannot change its answer. The
+*MLP on reordered copies* is a plain network trained on all orderings of each training case. Logistic regression
+and gradient boosting are plain references. The *course MLP* and the *tuned MLP* use the settings of the original
+study. A second rule, the *delay-gain rule*, cuts the sum of τ·γ over the four nodes at training quantiles.
 
 | model | accuracy | macro-F1 | ROC AUC | unstable missed | false alarms |
 |---|---|---|---|---|---|
@@ -405,7 +405,8 @@ At equal coverage no hybrid beats its own model on average: the accuracy differe
 10 benchmark splits redraw the same 10,000 rows, so they are not independent of each other and not a fully
 independent confirmation, and the sd understates the uncertainty about new data. The data are simulated with fixed
 constants, for a four-node star only. The post-hoc analysis by distance to the stability boundary, the reliability
-diagram and the permutation importance are in `outputs/benchmark/summary.md` and `notebooks/symmetry_and_rules.ipynb`.
+diagram and the permutation importance are in `outputs/benchmark/summary.md` and
+`notebooks/symmetry_and_rules.ipynb`.
 
 ## 8. Conclusion
 
