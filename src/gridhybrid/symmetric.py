@@ -21,7 +21,7 @@ import pandas as pd
 import torch
 from torch import nn
 
-from gridhybrid.config import AugmentedMLPConfig, SymmetricConfig, TrainingConfig, set_seeds
+from gridhybrid.config import AugmentedMLPConfig, PlainMLPConfig, SymmetricConfig, TrainingConfig, set_seeds
 
 RAW_INPUTS = ("tau1", "tau2", "tau3", "tau4", "p2", "p3", "p4", "g1", "g2", "g3", "g4")
 _KINDS = ("tau", "p", "g")               # per-consumer quantities
@@ -255,3 +255,11 @@ def fit_augmented_mlp(X_train, y_train, X_val, y_val, names: Sequence[str], cfg:
     set_seeds(seed)
     scaler = ConsumerScaler(names).fit(X_train)
     return _fit(PlainMLP(len(names), cfg.hidden), scaler, X_train, y_train, X_val, y_val, cfg, seed, augment=True)
+
+
+def fit_plain_mlp(X_train, y_train, X_val, y_val, names: Sequence[str], cfg: PlainMLPConfig,
+                  seed: int) -> FittedNet:
+    """Control: the plain MLP of ``fit_augmented_mlp`` trained on the rows as given (no reordered copies)."""
+    set_seeds(seed)
+    scaler = ConsumerScaler(names).fit(X_train)
+    return _fit(PlainMLP(len(names), cfg.hidden), scaler, X_train, y_train, X_val, y_val, cfg, seed, augment=False)

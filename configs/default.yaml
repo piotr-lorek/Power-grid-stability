@@ -129,6 +129,12 @@ extended:
     batch_size: 256
     max_epochs: 20
     patience: 6
+  plain_mlp:                        # control: the same MLP as above on the 11 raw features, no reordered copies,
+    hidden: [64, 64]                # trained with exactly the symmetric net's protocol (lr, batch, epochs, patience)
+    learning_rate: 0.003
+    batch_size: 128
+    max_epochs: 60
+    patience: 10
   delay_gain:                       # rule on the sum of tau_i * gamma_i over the four nodes
     quantile_unstable: 0.6666666666666666   # unstable if value >= this training quantile
     stable_quantile_start: 0.05     # stable side: largest quantile on this grid with enough precision

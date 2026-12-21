@@ -33,7 +33,8 @@ from gridhybrid.plots import (
 
 MODEL_LABELS = {
     bm.LOGREG: "logistic regression", bm.HGB: "gradient boosting", bm.COURSE: "course MLP",
-    bm.TUNED: "tuned MLP", bm.AUGMENTED: "augmented MLP", bm.SYMMETRIC: "symmetric net",
+    bm.TUNED: "tuned MLP", bm.PLAIN: "plain MLP, same training", bm.AUGMENTED: "augmented MLP",
+    bm.SYMMETRIC: "symmetric net",
 }
 RULE_LABELS = {"original": "original rules", "delay_gain": "delay-gain rule"}
 GROUP_LABELS = {
@@ -72,7 +73,7 @@ def plot_model_comparison(models: pd.DataFrame, cfg: Config) -> plt.Figure:
     ax.xaxis.set_major_formatter(lambda v, _: f"{100 * v:.0f}%")
     ax.xaxis.grid(True, color="#ece8e2", linewidth=0.6)
     ax.yaxis.grid(False)
-    _title(ax, "Symmetric net and augmented MLP lead; the course MLP trails far behind")
+    _title(ax, "Better training lifts the MLP; symmetry adds a further gain on top")
     fig.text(0.01, 0.005, "dot: mean over splits; " + SD_NOTE.format(n=int(stats["n"].max())),
              fontsize=8, color=INK_2)
     _style(ax)

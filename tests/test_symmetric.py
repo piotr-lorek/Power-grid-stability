@@ -16,6 +16,7 @@ from gridhybrid.symmetric import (
     augment_orderings,
     consumer_permutations,
     fit_augmented_mlp,
+    fit_plain_mlp,
     fit_symmetric,
     flip_rate,
     train_minibatch,
@@ -284,3 +285,24 @@ def test_fit_augmented_mlp_is_deterministic(cfg):
     a = fit_augmented_mlp(Xt, yt, Xv, yv, NAMES, small, seed=4)
     b = fit_augmented_mlp(Xt, yt, Xv, yv, NAMES, small, seed=4)
     np.testing.assert_array_equal(a.predict_proba(Xv), b.predict_proba(Xv))
+
+
+def test_plain_mlp_control_uses_the_symmetric_nets_protocol(cfg):
+    sym, plain = cfg.extended.symmetric, cfg.extended.plain_mlp
+    assert (plain.learning_rate, plain.batch_size, plain.max_epochs, plain.patience) == (
+        sym.learning_rate, sym.batch_size, sym.max_epochs, sym.patience)
+    assert plain.hidden == cfg.extended.augmented_mlp.hidden
+
+
+def test_fit_plain_mlp_trains_on_the_rows_as_given_and_is_deterministic(cfg, monkeypatch):
+    Xt, yt, Xv, yv = _small_problem(seed=2)
+    small = type(cfg.extended.plain_mlp)(**{**cfg.extended.plain_mlp.__dict__, "hidden": (8,), "max_epochs": 3})
+
+    def no_copies(*args, **kwargs):
+        raise AssertionError("the plain control must not see reordered copies")
+
+    monkeypatch.setattr(symmetric, "augment_orderings", no_copies)
+    a = fit_plain_mlp(Xt, yt, Xv, yv, NAMES, small, seed=4)
+    b = fit_plain_mlp(Xt, yt, Xv, yv, NAMES, small, seed=4)
+    np.testing.assert_array_equal(a.predict_proba(Xv), b.predict_proba(Xv))
+    assert flip_rate(a.predict, Xv, NAMES) > 0.0          # no symmetry was built in or trained in

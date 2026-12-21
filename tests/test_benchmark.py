@@ -239,6 +239,8 @@ def test_summary_pairs_and_formats(mini_tables, mini):
     paired = s[s["section"] == "paired"]
     row = paired[(paired["subject"] == "symmetric_net vs tuned_mlp") & (paired["metric"] == "accuracy")].iloc[0]
     assert row["wins"] + row["ties"] + row["losses"] == row["n"] == 2
+    pairs = set(paired["subject"])
+    assert {"symmetric_net vs plain_mlp", "augmented_mlp vs plain_mlp", "plain_mlp vs tuned_mlp"} <= pairs
     text = bm.summary_markdown(cfg, mini_tables, s)
     assert "2 seeds" in text and "of 2" in text
 
