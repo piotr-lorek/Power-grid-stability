@@ -14,6 +14,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from gridhybrid.config import Config
+from gridhybrid.constants import FROZEN_HINT
 
 SPLITS = ("train", "val", "test")
 CONSUMERS = (2, 3, 4)
@@ -139,8 +140,7 @@ def save_split(split_df: pd.DataFrame, path: str | Path) -> None:
     if path.exists():
         existing = load_split(path)
         if not existing.equals(split_df):
-            raise RuntimeError(f"{path} exists and differs from the recomputed split; "
-                               "the split is frozen after M1 and must not change")
+            raise RuntimeError(f"{path} exists and differs from the recomputed split. {FROZEN_HINT}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     split_df.to_csv(path, index=False)

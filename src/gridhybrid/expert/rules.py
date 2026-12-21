@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from gridhybrid.config import Config, RuleSpec
-from gridhybrid.constants import CLASS_NAMES
+from gridhybrid.constants import CLASS_NAMES, FROZEN_HINT
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,7 @@ def save_rules(rules: list[Rule], path: str | Path) -> None:
     payload = [r.to_dict() for r in rules]
     if path.exists():
         if json.loads(path.read_text(encoding="utf-8")) != payload:
-            raise RuntimeError(f"{path} is frozen and differs from the newly selected rules")
+            raise RuntimeError(f"{path} is frozen and differs from the newly selected rules. {FROZEN_HINT}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

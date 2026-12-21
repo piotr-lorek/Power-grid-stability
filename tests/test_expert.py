@@ -168,8 +168,8 @@ def test_rules_to_markdown_contains_every_id(cfg):
 def test_frozen_files_refuse_changes(cfg, tmp_path):
     save_rules(real_rules(cfg), tmp_path / "rules.json")
     save_rules(real_rules(cfg), tmp_path / "rules.json")          # identical: no-op
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="--output-dir"):
         save_rules(candidate_rules(cfg), tmp_path / "rules.json")
     save_thresholds(TH, tmp_path / "th.json")
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="--output-dir"):
         save_thresholds({**TH, "tau1": {**TH["tau1"], "q_low": 2.9}}, tmp_path / "th.json")

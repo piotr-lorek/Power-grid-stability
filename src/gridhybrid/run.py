@@ -13,7 +13,7 @@ import torch
 
 from gridhybrid import data, eda, features, hybrid, metrics, plots, trace, train, tuning
 from gridhybrid.config import Config, load_config, set_seeds
-from gridhybrid.constants import UNCERTAIN
+from gridhybrid.constants import FROZEN_HINT, UNCERTAIN
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
 from gridhybrid.expert.engine import ExpertSystem
@@ -178,7 +178,7 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     assert trial0["val_macro_f1"] == baseline_f1, "trial 0 does not reproduce the baseline val macro-F1"
     frozen = torch.load(cfg.paths.outputs_dir / "models" / "baseline_mlp.pt", weights_only=True)
     assert train.weights_match(frozen, grid.runs[0].model.state_dict(), cfg.mlp_freeze_atol), \
-        "trial 0 weights differ from the frozen baseline"
+        f"trial 0 weights differ from the frozen baseline. {FROZEN_HINT}"
 
     logs = cfg.paths.outputs_dir / "logs"
     (logs / "tuning").mkdir(parents=True, exist_ok=True)
@@ -409,9 +409,12 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", default="all",
                         choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "all"])
-    parser.add_argument("--config", default=None)
+    parser.add_argument("--config", default=None, help="YAML settings (default: configs/default.yaml)")
+    parser.add_argument("--output-dir", default=None,
+                        help="write processed data, outputs, figures and report here instead of the "
+                             "frozen default folders")
     args = parser.parse_args(argv)
-    cfg = load_config(args.config)
+    cfg = load_config(args.config, output_dir=args.output_dir)
 
     result = run_data_stage(cfg)
     pd.set_option("display.width", 140)

@@ -523,7 +523,7 @@ Requirement map: each ID numbers one requirement of the course brief, paraphrase
 
 
 def write_report(cfg: Config, path: str | Path | None = None) -> Path:
-    path = Path(path) if path else cfg.paths.outputs_dir.parent / "report" / "report.md"
+    path = Path(path) if path else cfg.paths.report_dir / "report.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(build_report(cfg), encoding="utf-8")
     return path

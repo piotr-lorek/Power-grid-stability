@@ -23,6 +23,7 @@ import torch
 from torch import nn
 
 from gridhybrid.config import MLPConfig, set_seeds
+from gridhybrid.constants import FROZEN_HINT
 from gridhybrid.mlp import MLP
 
 
@@ -105,7 +106,7 @@ def save_frozen_model(model: MLP, path: str | Path, atol: float) -> None:
     if path.exists():
         saved = torch.load(path, weights_only=True)
         if not weights_match(saved, state, atol):
-            raise RuntimeError(f"{path} is frozen and differs from the retrained weights")
+            raise RuntimeError(f"{path} is frozen and differs from the retrained weights. {FROZEN_HINT}")
         model.load_state_dict(saved)
         return
     path.parent.mkdir(parents=True, exist_ok=True)

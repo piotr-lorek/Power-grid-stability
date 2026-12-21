@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from gridhybrid.config import Config, FactSpec
+from gridhybrid.constants import FROZEN_HINT
 from gridhybrid.eda import tercile_thresholds
 
 Thresholds = dict[str, dict[str, float | str | int]]
@@ -56,7 +57,7 @@ def save_thresholds(thresholds: Thresholds, path: str | Path) -> None:
     path = Path(path)
     if path.exists():
         if load_thresholds(path) != thresholds:
-            raise RuntimeError(f"{path} is frozen and differs from the refitted thresholds")
+            raise RuntimeError(f"{path} is frozen and differs from the refitted thresholds. {FROZEN_HINT}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(thresholds, indent=2), encoding="utf-8")

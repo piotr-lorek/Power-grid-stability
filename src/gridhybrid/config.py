@@ -24,6 +24,7 @@ class PathsConfig:
     raw_csv: Path
     processed_dir: Path
     outputs_dir: Path
+    report_dir: Path
 
 
 @dataclass(frozen=True)
@@ -164,13 +165,24 @@ def _tuple(values: Any) -> tuple:
     return tuple(values)
 
 
-def _build(raw: dict[str, Any], root: Path) -> Config:
+def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> Config:
     p = raw["paths"]
-    paths = PathsConfig(
-        raw_csv=root / p["raw_csv"],
-        processed_dir=root / p["processed_dir"],
-        outputs_dir=root / p["outputs_dir"],
-    )
+    if output_dir is None:
+        paths = PathsConfig(
+            raw_csv=root / p["raw_csv"],
+            processed_dir=root / p["processed_dir"],
+            outputs_dir=root / p["outputs_dir"],
+            report_dir=root / p["report_dir"],
+        )
+        figures_dir = root / raw["plots"]["figures_dir"]
+    else:
+        paths = PathsConfig(
+            raw_csv=root / p["raw_csv"],
+            processed_dir=output_dir / "processed",
+            outputs_dir=output_dir / "outputs",
+            report_dir=output_dir / "report",
+        )
+        figures_dir = paths.outputs_dir / "figures"
     d = raw["data"]
     data = DataConfig(
         expected_n_rows=int(d["expected_n_rows"]),
@@ -202,7 +214,7 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
     )
     plots = PlotsConfig(
         dpi=int(raw["plots"]["dpi"]),
-        figures_dir=root / raw["plots"]["figures_dir"],
+        figures_dir=figures_dir,
     )
     m = raw["mlp"]["baseline"]
     mlp = MLPConfig(
@@ -293,12 +305,29 @@ def _validate(cfg: Config) -> None:
             raise ValueError(f"unknown aggregate {f.agg!r} for {f.name}")
 
 
-def load_config(path: str | Path | None = None) -> Config:
-    """Read the YAML config, resolve paths against the project root and validate."""
+def _project_root(config_path: Path) -> Path:
+    """Folder that relative paths in the YAML refer to.
+
+    A config inside a ``configs/`` folder uses that folder's parent. A copy kept anywhere
+    else (for example ``--config my_run.yaml``) uses this repository, so the raw CSV and the
+    default folders are still found.
+    """
+    parent = config_path.resolve().parent
+    return parent.parent if parent.name == "configs" else PROJECT_ROOT
+
+
+def load_config(path: str | Path | None = None, output_dir: str | Path | None = None) -> Config:
+    """Read the YAML config, resolve paths against the project root and validate.
+
+    With ``output_dir``, processed data, outputs, figures and the report all go under that
+    folder (``processed/``, ``outputs/``, ``outputs/figures/``, ``report/``). The raw CSV stays
+    where the YAML says. A relative ``output_dir`` is taken from the current directory.
+    """
     path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
     with open(path, encoding="utf-8") as fh:
         raw = yaml.safe_load(fh)
-    cfg = _build(raw, root=path.resolve().parent.parent)
+    out = None if output_dir is None else Path(output_dir).expanduser().resolve()
+    cfg = _build(raw, root=_project_root(path), output_dir=out)
     _validate(cfg)
     return cfg
 
