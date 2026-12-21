@@ -7,6 +7,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ipynb_checkpoints/
+.ruff_cache/
+.coverage
+build/
+*.egg-info/
 
 # Model files are tiny (16-32 hidden units) and are frozen artefacts, so
 # outputs/models/*.pt stays tracked. Ignore only checkpoints, if any appear.
