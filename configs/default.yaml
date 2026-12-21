@@ -114,3 +114,24 @@ hybrid:
   mlp_class_threshold: 0.50         # p >= 0.50 -> class 1
   confident_high: 0.80              # p >= 0.80 -> confident (inclusive)
   confident_low: 0.20               # p <= 0.20 -> confident (inclusive)
+
+# --- Extensions beyond the course set-up (not part of the five frozen systems) ------
+extended:
+  symmetric:                        # Deep Sets net, invariant to the order of the three consumers
+    width: 64
+    learning_rate: 0.003
+    batch_size: 128
+    max_epochs: 60
+    patience: 10                    # epochs without a better validation loss
+  augmented_mlp:                    # plain MLP trained on all 6 consumer orderings of the training rows
+    hidden: [64, 64]
+    learning_rate: 0.003
+    batch_size: 256
+    max_epochs: 20
+    patience: 6
+  delay_gain:                       # rule on the sum of tau_i * gamma_i over the four nodes
+    quantile_unstable: 0.6666666666666666   # unstable if value >= this training quantile
+    stable_quantile_start: 0.05     # stable side: largest quantile on this grid with enough precision
+    stable_quantile_stop: 0.33
+    stable_quantile_step: 0.01
+    min_stable_precision: 0.95      # training precision required for the stable side

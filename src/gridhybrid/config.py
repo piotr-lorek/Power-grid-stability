@@ -150,6 +150,47 @@ class HybridConfig:
 
 
 @dataclass(frozen=True)
+class TrainingConfig:
+    """Mini-batch training with early stopping on validation loss."""
+    learning_rate: float
+    batch_size: int
+    max_epochs: int
+    patience: int
+
+
+@dataclass(frozen=True)
+class SymmetricConfig(TrainingConfig):
+    width: int
+
+
+@dataclass(frozen=True)
+class AugmentedMLPConfig(TrainingConfig):
+    hidden: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class DelayGainConfig:
+    quantile_unstable: float
+    stable_quantile_start: float
+    stable_quantile_stop: float
+    stable_quantile_step: float
+    min_stable_precision: float
+
+    @property
+    def stable_quantiles(self) -> tuple[float, ...]:
+        """The grid start, start+step, ..., stop (rounded to avoid float drift)."""
+        n = int(round((self.stable_quantile_stop - self.stable_quantile_start) / self.stable_quantile_step))
+        return tuple(round(self.stable_quantile_start + k * self.stable_quantile_step, 10) for k in range(n + 1))
+
+
+@dataclass(frozen=True)
+class ExtendedConfig:
+    symmetric: SymmetricConfig
+    augmented_mlp: AugmentedMLPConfig
+    delay_gain: DelayGainConfig
+
+
+@dataclass(frozen=True)
 class Config:
     seed: int
     paths: PathsConfig
@@ -164,6 +205,7 @@ class Config:
     tuning: TuningConfig
     expert: ExpertConfig
     hybrid: HybridConfig
+    extended: ExtendedConfig
 
     @property
     def mlp_inputs(self) -> tuple[str, ...]:
@@ -272,6 +314,23 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
         confident_high=float(h["confident_high"]),
         confident_low=float(h["confident_low"]),
     )
+    x = raw["extended"]
+    sym, aug, dg = x["symmetric"], x["augmented_mlp"], x["delay_gain"]
+    extended = ExtendedConfig(
+        symmetric=SymmetricConfig(
+            learning_rate=float(sym["learning_rate"]), batch_size=int(sym["batch_size"]),
+            max_epochs=int(sym["max_epochs"]), patience=int(sym["patience"]), width=int(sym["width"])),
+        augmented_mlp=AugmentedMLPConfig(
+            learning_rate=float(aug["learning_rate"]), batch_size=int(aug["batch_size"]),
+            max_epochs=int(aug["max_epochs"]), patience=int(aug["patience"]),
+            hidden=tuple(int(w) for w in aug["hidden"])),
+        delay_gain=DelayGainConfig(
+            quantile_unstable=float(dg["quantile_unstable"]),
+            stable_quantile_start=float(dg["stable_quantile_start"]),
+            stable_quantile_stop=float(dg["stable_quantile_stop"]),
+            stable_quantile_step=float(dg["stable_quantile_step"]),
+            min_stable_precision=float(dg["min_stable_precision"])),
+    )
     return Config(
         seed=int(raw["seed"]),
         paths=paths,
@@ -286,6 +345,7 @@ def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> C
         tuning=tuning,
         expert=expert,
         hybrid=hybrid,
+        extended=extended,
     )
 
 
@@ -301,6 +361,15 @@ def _validate(cfg: Config) -> None:
     h = cfg.hybrid
     if not 0.0 < h.confident_low < h.mlp_class_threshold < h.confident_high < 1.0:
         raise ValueError("hybrid thresholds must satisfy 0 < low < class < high < 1")
+    x = cfg.extended
+    for name, t in (("symmetric", x.symmetric), ("augmented_mlp", x.augmented_mlp)):
+        if min(t.batch_size, t.max_epochs, t.patience) < 1 or t.learning_rate <= 0:
+            raise ValueError(f"extended.{name}: batch size, epochs and patience must be >= 1, lr > 0")
+    d = x.delay_gain
+    grid = d.stable_quantiles
+    if not (0.0 < d.stable_quantile_start <= d.stable_quantile_stop < d.quantile_unstable < 1.0
+            and d.stable_quantile_step > 0 and 0.0 < d.min_stable_precision <= 1.0 and grid):
+        raise ValueError("extended.delay_gain: need 0 < start <= stop < quantile_unstable < 1, step > 0")
     unknown = set(cfg.eda.direction_features) - set(cfg.mlp_inputs)
     if unknown:
         raise ValueError(f"EDA features not among the inputs: {sorted(unknown)}")

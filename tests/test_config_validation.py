@@ -73,6 +73,20 @@ def _unknown_aggregate(cfg):
     return replace(cfg, features=replace(cfg.features, derived=derived))
 
 
+def _with_delay_gain(cfg, **changes):
+    ext = cfg.extended
+    return replace(cfg, extended=replace(ext, delay_gain=replace(ext.delay_gain, **changes)))
+
+
+def _stable_grid_above_unstable_cutoff(cfg):
+    return _with_delay_gain(cfg, stable_quantile_stop=0.7)
+
+
+def _zero_patience(cfg):
+    ext = cfg.extended
+    return replace(cfg, extended=replace(ext, symmetric=replace(ext.symmetric, patience=0)))
+
+
 CASES = [
     (_bad_split, "split fractions must sum to 1, got 1.0999"),
     (_leaky_input, r"excluded columns used as inputs: \['tau1'\]"),
@@ -87,6 +101,8 @@ CASES = [
     (_bad_conclusion, "bad rule spec"),
     (_rule_with_unknown_fact, "bad rule spec"),
     (_unknown_aggregate, "unknown aggregate 'median' for tau_c_mean"),
+    (_stable_grid_above_unstable_cutoff, "extended.delay_gain: need 0 < start"),
+    (_zero_patience, r"extended.symmetric: batch size, epochs and patience must be >= 1"),
 ]
 
 
