@@ -1,0 +1,7 @@
+"""Labels shared across the package. Each is defined once, here."""
+
+from __future__ import annotations
+
+CLASS_NAMES: dict[int, str] = {0: "stable", 1: "unstable"}
+UNCERTAIN = "uncertain"    # expert output when no rule fires or the fired rules conflict
+REVIEW = "review"          # hybrid final label for a case passed to a human

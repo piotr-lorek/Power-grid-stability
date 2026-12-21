@@ -15,8 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from gridhybrid.config import Config, RuleSpec
-
-CLASS_NAMES = {0: "stable", 1: "unstable"}
+from gridhybrid.constants import CLASS_NAMES
 
 
 @dataclass(frozen=True)
@@ -27,7 +26,7 @@ class Rule:
     description: str
 
     @classmethod
-    def from_spec(cls, spec: RuleSpec) -> "Rule":
+    def from_spec(cls, spec: RuleSpec) -> Rule:
         return cls(id=spec.id, conditions=tuple(spec.conditions), conclusion=spec.conclusion,
                    description=spec.description)
 
@@ -72,7 +71,7 @@ def select_rules(train_support: pd.DataFrame, rules: list[Rule], cfg: Config) ->
     table["accepted"] = enough & precise
     table["decision"] = [
         "accepted" if a else ("rejected: support" if not e else "rejected: precision")
-        for a, e in zip(table["accepted"], enough)
+        for a, e in zip(table["accepted"], enough, strict=True)
     ]
 
     for cls in (0, 1):

@@ -12,11 +12,10 @@ from dataclasses import dataclass
 import pandas as pd
 
 from gridhybrid.config import Config
+from gridhybrid.constants import CLASS_NAMES, UNCERTAIN
 from gridhybrid.data import feature_columns
 from gridhybrid.expert.facts import Thresholds, facts_for_row
-from gridhybrid.expert.rules import CLASS_NAMES, Rule
-
-UNCERTAIN = "uncertain"
+from gridhybrid.expert.rules import Rule
 
 
 @dataclass(frozen=True)

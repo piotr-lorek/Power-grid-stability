@@ -11,10 +11,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from gridhybrid.constants import UNCERTAIN
 from gridhybrid.expert.engine import ExpertSystem
 from gridhybrid.metrics import as_decision
-
-CLASS_NAMES = {0: "stable", 1: "unstable"}
 
 
 @dataclass(frozen=True)
@@ -25,7 +24,8 @@ class CaseChoice:
 
 
 def _correct(df: pd.DataFrame) -> pd.Series:
-    return pd.Series([as_decision(f) == y for f, y in zip(df["final_label"], df["y_true"])], index=df.index)
+    hits = [as_decision(f) == y for f, y in zip(df["final_label"], df["y_true"], strict=True)]
+    return pd.Series(hits, index=df.index)
 
 
 def _has_rule(fired: pd.Series, rule_id: str) -> pd.Series:
@@ -54,7 +54,7 @@ def select_case_b(hyb: pd.DataFrame, h) -> CaseChoice:
         pool = hyb[hyb["reason"] == "expert_uncertain_mlp_unsure"].assign(key=lambda d: (d["p_unstable"] - 0.5).abs())
         cat = "no disagreements; expert uncertain, MLP closest to 0.5"
     else:
-        unc = hyb[hyb["expert_pred"].astype(str) == "uncertain"]
+        unc = hyb[hyb["expert_pred"].astype(str) == UNCERTAIN]
         dist = np.minimum((unc["p_unstable"] - h.confident_low).abs(), (unc["p_unstable"] - h.confident_high).abs())
         pool = unc.assign(key=dist)
         cat = "no disagreements or unsure cases; expert uncertain, p nearest the 0.20/0.80 boundary"

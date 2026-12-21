@@ -13,9 +13,10 @@ import torch
 
 from gridhybrid import data, eda, features, hybrid, metrics, plots, trace, train, tuning
 from gridhybrid.config import Config, load_config, set_seeds
+from gridhybrid.constants import UNCERTAIN
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
-from gridhybrid.expert.engine import UNCERTAIN, ExpertSystem
+from gridhybrid.expert.engine import ExpertSystem
 
 
 @dataclass
@@ -168,7 +169,8 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     X, y, mask = _model_inputs(cfg, result.table)
     grid = tuning.run_grid(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]], cfg)
 
-    # REQ-T2: trial 0 is the baseline configuration and must reproduce it (val macro-F1 exactly, weights within freeze_atol).
+    # REQ-T2: trial 0 is the baseline configuration and must reproduce it
+    # (val macro-F1 exactly, weights within freeze_atol).
     with open(cfg.paths.outputs_dir / "models" / "baseline_mlp.json", encoding="utf-8") as fh:
         baseline_f1 = json.load(fh)["val_metrics"]["macro_f1"]
     trial0 = grid.trials.iloc[0]
@@ -405,7 +407,8 @@ def cfg_tuned_lr(cfg: Config) -> float:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "all"], default="all")
+    parser.add_argument("--stage", default="all",
+                        choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "all"])
     parser.add_argument("--config", default=None)
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
@@ -418,7 +421,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.stage in ("eda", "all"):
         eda_result = run_eda_stage(cfg, result)
         print("\nDirection table (train):\n", eda_result.directions.round(4).to_string(index=False))
-        for agg, (rate, count) in eda_result.heatmaps.items():
+        for agg, (rate, _count) in eda_result.heatmaps.items():
             print(f"\nUnstable rate, tau_c_{agg} (rows) x g_c_{agg} (cols), train:\n",
                   rate.round(3).to_string())
         plt.close("all")
@@ -444,7 +447,8 @@ def main(argv: list[str] | None = None) -> None:
         print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
     if args.stage in ("tuning", "all"):
         tu = run_tuning_stage(cfg, result)
-        print("\nTuning trials (validation):\n", tu.grid.trials.drop(columns="runtime_s").round(4).to_string(index=False))
+        trials = tu.grid.trials.drop(columns="runtime_s").round(4)
+        print("\nTuning trials (validation):\n", trials.to_string(index=False))
         print(f"Trial 0 reproduces the baseline: val macro-F1 {tu.baseline_val_macro_f1:.4f}")
         sel = tu.grid.trials.iloc[tu.grid.selected]
         print(f"Selected trial {int(sel['trial'])}: width {int(sel['width'])}, lr {sel['lr']}, "
