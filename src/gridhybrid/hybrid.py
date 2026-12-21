@@ -1,4 +1,4 @@
-"""Course hybrid decision policy (fixed, never tuned).
+"""Hybrid decision policy (fixed, never tuned).
 
 | Expert         | MLP                        | Action | final_label | reason                          |
 |----------------|----------------------------|--------|-------------|---------------------------------|
@@ -17,9 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from gridhybrid.config import HybridConfig
-
-UNCERTAIN = "uncertain"
-REVIEW = "review"
+from gridhybrid.constants import REVIEW, UNCERTAIN
 
 
 def parse_expert(value) -> int | str:
@@ -88,8 +86,8 @@ def apply_hybrid(expert: pd.DataFrame, mlp: pd.DataFrame, h: HybridConfig) -> pd
     merged["expert_pred"] = merged["expert_pred"].map(parse_expert)
     merged["fired_rules"] = merged["fired_rules"].fillna("")
     merged["mlp_pred"] = [mlp_class(p, h) for p in merged["p_unstable"]]
-    decisions = [decide(e, p, h) for e, p in zip(merged["expert_pred"], merged["p_unstable"])]
-    merged["action"], merged["final_label"], merged["reason"] = zip(*decisions)
+    decisions = [decide(e, p, h) for e, p in zip(merged["expert_pred"], merged["p_unstable"], strict=True)]
+    merged["action"], merged["final_label"], merged["reason"] = zip(*decisions, strict=True)
     out = merged[["row_id", "y_true", "p_unstable", "mlp_pred", "expert_pred", "fired_rules",
                   "action", "final_label", "reason"]].sort_values("row_id").reset_index(drop=True)
     assert len(out) == len(expert), "hybrid dropped rows"

@@ -1,4 +1,4 @@
-"""M1 tests: leakage guard, label, validation, split, derived features, scaler, EDA bands.
+"""Data tests: leakage guard, label, validation, split, derived features, scaler, EDA bands.
 
 Numbers in the hand-made examples are checked by hand in the comments.
 """
@@ -131,7 +131,7 @@ def test_save_split_refuses_a_different_split(cfg, synthetic_labels, tmp_path):
     data.save_split(s, path)             # identical: allowed, no-op
     changed = s.copy()
     changed.loc[0, "split"] = "test" if changed.loc[0, "split"] != "test" else "train"
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="--output-dir"):
         data.save_split(changed, path)
 
 

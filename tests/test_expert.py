@@ -1,4 +1,4 @@
-"""M3 tests: facts, rule support/acceptance, engine conflict resolution, freeze guards."""
+"""Expert-system tests: facts, rule support/acceptance, engine conflict resolution, freeze guards."""
 
 import itertools
 
@@ -10,8 +10,15 @@ from gridhybrid.config import load_config
 from gridhybrid.data import feature_columns
 from gridhybrid.expert.engine import ExpertSystem, resolve
 from gridhybrid.expert.facts import extract_facts, fit_thresholds, save_thresholds
-from gridhybrid.expert.rules import (Rule, candidate_rules, load_rules, rules_to_markdown, save_rules,
-                                     select_rules, support_table)
+from gridhybrid.expert.rules import (
+    Rule,
+    candidate_rules,
+    load_rules,
+    rules_to_markdown,
+    save_rules,
+    select_rules,
+    support_table,
+)
 
 
 @pytest.fixture(scope="module")
@@ -33,14 +40,14 @@ def row(cfg, row_id=0, y=1, **values):
 
 
 def real_rules(cfg):
-    """The frozen M3 rule base (R1, R4 -> 1 ; R2 -> 0), read from rules.json when present."""
+    """The frozen rule base (R1, R4 -> 1 ; R2 -> 0), read from rules.json when present."""
     frozen = cfg.paths.outputs_dir / "models" / "rules.json"
     if frozen.exists():
         return load_rules(frozen)
     return [r for r in candidate_rules(cfg) if r.id in {"R1", "R2", "R4"}]
 
 
-# --- Engine (spec EXPERT_SYSTEM.md §5) ---------------------------------------
+# --- Engine ---------------------------------------
 
 def test_row_satisfying_only_r1(cfg):
     es = ExpertSystem(TH, real_rules(cfg), cfg)
@@ -142,7 +149,7 @@ def test_class0_fallback_picks_best_rule_above_070(cfg):
         {"rule": "C", "then": 0, "support": 600, "support_pct": 10.0, "precision": 0.74},
         {"rule": "D", "then": 0, "support": 60, "support_pct": 1.0, "precision": 0.99},   # too rare
     ])
-    rules = [Rule(r, ("F",), c, "") for r, c in zip("ABCD", (1, 0, 0, 0))]
+    rules = [Rule(r, ("F",), c, "") for r, c in zip("ABCD", (1, 0, 0, 0), strict=True)]
     accepted, table = select_rules(sup, rules, cfg)
     assert [r.id for r in accepted] == ["A", "B"]
     assert table.set_index("rule").loc["B", "decision"].startswith("accepted: class-0 fallback")
@@ -161,8 +168,8 @@ def test_rules_to_markdown_contains_every_id(cfg):
 def test_frozen_files_refuse_changes(cfg, tmp_path):
     save_rules(real_rules(cfg), tmp_path / "rules.json")
     save_rules(real_rules(cfg), tmp_path / "rules.json")          # identical: no-op
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="--output-dir"):
         save_rules(candidate_rules(cfg), tmp_path / "rules.json")
     save_thresholds(TH, tmp_path / "th.json")
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="--output-dir"):
         save_thresholds({**TH, "tau1": {**TH["tau1"], "q_low": 2.9}}, tmp_path / "th.json")

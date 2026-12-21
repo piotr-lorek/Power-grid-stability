@@ -1,6 +1,6 @@
-"""Lab training loop (full batch, fixed epochs, no early stopping) plus I/O (M2).
+"""Course training loop (full batch, fixed epochs, no early stopping) plus I/O.
 
-The loop is the lab's ``train_mlp``: re-seed, build the model, Adam + BCELoss,
+The loop: re-seed, build the model, Adam + BCELoss,
 and per epoch one ``zero_grad -> loss -> backward -> step`` on all training
 rows. The only addition is logging: after each step, train and validation BCE
 are evaluated under ``torch.no_grad()`` on the updated weights. Logging never
@@ -23,6 +23,7 @@ import torch
 from torch import nn
 
 from gridhybrid.config import MLPConfig, set_seeds
+from gridhybrid.constants import FROZEN_HINT
 from gridhybrid.mlp import MLP
 
 
@@ -39,7 +40,7 @@ def _tensor(x: np.ndarray) -> torch.Tensor:
 
 def train_mlp(X_train: np.ndarray, y_train: np.ndarray, X_val: np.ndarray, y_val: np.ndarray,
               hidden: int, lr: float, betas: tuple[float, float], epochs: int, seed: int) -> TrainResult:
-    """Train the lab MLP full batch for exactly ``epochs`` epochs."""
+    """Train the course MLP full batch for exactly ``epochs`` epochs."""
     A, V = _tensor(X_train), _tensor(X_val)
     t, v = _tensor(y_train).reshape(-1, 1), _tensor(y_val).reshape(-1, 1)
 
@@ -65,9 +66,9 @@ def train_mlp(X_train: np.ndarray, y_train: np.ndarray, X_val: np.ndarray, y_val
 
 def train_from_config(X_train, y_train, X_val, y_val, mlp_cfg: MLPConfig, seed: int,
                       hidden: int | None = None, lr: float | None = None) -> TrainResult:
-    """Train with the lab settings from config; ``hidden``/``lr`` override for tuning."""
+    """Train with the course settings from config; ``hidden``/``lr`` override for tuning."""
     if mlp_cfg.batch_size is not None or mlp_cfg.early_stopping:
-        raise ValueError("only the lab set-up (full batch, no early stopping) is supported")
+        raise ValueError("only the course set-up (full batch, no early stopping) is supported")
     return train_mlp(X_train, y_train, X_val, y_val,
                      hidden=mlp_cfg.hidden_width if hidden is None else hidden,
                      lr=mlp_cfg.learning_rate if lr is None else lr,
@@ -105,7 +106,7 @@ def save_frozen_model(model: MLP, path: str | Path, atol: float) -> None:
     if path.exists():
         saved = torch.load(path, weights_only=True)
         if not weights_match(saved, state, atol):
-            raise RuntimeError(f"{path} is frozen and differs from the retrained weights")
+            raise RuntimeError(f"{path} is frozen and differs from the retrained weights. {FROZEN_HINT}")
         model.load_state_dict(saved)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -132,7 +133,9 @@ def write_settings_json(path: str | Path, mlp_cfg: MLPConfig, extra: dict) -> No
     settings = json.loads(json.dumps(settings))       # normalise tuples etc. as stored
     if path.exists():
         old = json.loads(path.read_text(encoding="utf-8"))
-        if {k: v for k, v in old.items() if k != "runtime_s"} == {k: v for k, v in settings.items() if k != "runtime_s"}:
+        keep_old = {k: v for k, v in old.items() if k != "runtime_s"}
+        keep_new = {k: v for k, v in settings.items() if k != "runtime_s"}
+        if keep_old == keep_new:
             return
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:

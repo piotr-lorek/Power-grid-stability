@@ -63,7 +63,7 @@ def plot_class_balance(counts: pd.DataFrame, cfg: Config) -> plt.Figure:
     x = np.arange(len(parts))
     width = 0.38
     fig, ax = plt.subplots(figsize=(6, 3.6))
-    for offset, (cls, col) in zip((-width / 2, width / 2), ((0, "n_stable"), (1, "n_unstable"))):
+    for offset, (cls, col) in zip((-width / 2, width / 2), ((0, "n_stable"), (1, "n_unstable")), strict=True):
         bars = ax.bar(x + offset, parts[col], width - 0.02, color=CLASS_COLORS[cls],
                       label=CLASS_NAMES[cls])
         ax.bar_label(bars, fontsize=8, color=INK, padding=2)
@@ -81,7 +81,7 @@ def plot_feature_histograms(train: pd.DataFrame, features: list[str], cfg: Confi
     ncols = 5
     nrows = int(np.ceil(len(features) / ncols))
     fig, axes = plt.subplots(nrows, ncols, figsize=(14, 2.4 * nrows))
-    for ax, col in zip(axes.flat, features):
+    for ax, col in zip(axes.flat, features, strict=False):   # grid may have spare cells
         bins = np.histogram_bin_edges(train[col], bins=cfg.eda.histogram_bins)
         for cls in (0, 1):
             vals = train.loc[train["y"] == cls, col]
@@ -106,7 +106,7 @@ def plot_tercile_rates(directions: pd.DataFrame, base_rate: float, cfg: Config) 
     """Unstable rate in the low / mid / high tercile of each EDA feature (train)."""
     n = len(directions)
     fig, axes = plt.subplots(1, n, figsize=(2.3 * n, 3.2), sharey=True)
-    for ax, (_, row) in zip(np.atleast_1d(axes), directions.iterrows()):
+    for ax, (_, row) in zip(np.atleast_1d(axes), directions.iterrows(), strict=True):
         rates = [row["rate_low"], row["rate_mid"], row["rate_high"]]
         bars = ax.bar(["low", "mid", "high"], rates, width=0.6, color=CLASS_COLORS[1])
         ax.bar_label(bars, labels=[f"{r:.0%}" for r in rates], fontsize=8, color=INK, padding=2)
@@ -144,7 +144,7 @@ def plot_tercile_heatmap(rate: pd.DataFrame, count: pd.DataFrame, name: str, cfg
     return fig
 
 
-# --- Report figures (M6) -------------------------------------------------------
+# --- Report figures -------------------------------------------------------
 
 LOSS_COLORS = {"train_loss": PETROL, "val_loss": TERRACOTTA}   # categorical slots 1-2
 OUTCOME_COLORS = {"correct": PETROL, "incorrect": TERRACOTTA, "review": STONE}
@@ -153,10 +153,10 @@ OUTCOME_COLORS = {"correct": PETROL, "incorrect": TERRACOTTA, "review": STONE}
 def plot_loss_curves(histories: dict[str, pd.DataFrame], cfg: Config) -> plt.Figure:
     """Figure 1: train and validation BCE by epoch, one panel per model (shared y-axis).
 
-    No best-epoch marker: the lab set-up has no early stopping.
+    No best-epoch marker: the course set-up has no early stopping.
     """
     fig, axes = plt.subplots(1, len(histories), figsize=(5.2 * len(histories), 3.6), sharey=True)
-    for ax, (title, h) in zip(np.atleast_1d(axes), histories.items()):
+    for ax, (title, h) in zip(np.atleast_1d(axes), histories.items(), strict=True):
         for col, label in (("train_loss", "train"), ("val_loss", "validation")):
             ax.plot(h["epoch"], h[col], color=LOSS_COLORS[col], linewidth=2, label=label)
             ax.annotate(f"{h[col].iloc[-1]:.3f}", (h["epoch"].iloc[-1], h[col].iloc[-1]),
@@ -188,7 +188,7 @@ def plot_outcomes_stacked(results: pd.DataFrame, cfg: Config, name: str = "outco
     for key, values in stacks.items():
         bars = ax.bar(x, values, bottom=bottom, width=0.6, color=OUTCOME_COLORS[key], label=key,
                       edgecolor="white", linewidth=2)
-        for bar, v, b in zip(bars, values, bottom):
+        for bar, v, b in zip(bars, values, bottom, strict=True):
             if v >= 0.03 * n:
                 ax.text(bar.get_x() + bar.get_width() / 2, b + v / 2, str(int(v)), ha="center", va="center",
                         fontsize=8, color=INK if key == "review" else ON_FILL)
@@ -259,7 +259,7 @@ def plot_coverage_accuracy(results: pd.DataFrame, no_rules: pd.DataFrame, cfg: C
     def label(xy, text, dx, dy, ha):
         ax.annotate(text, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va="center", fontsize=9, color=INK)
 
-    for (_, o), hyb in zip(open_rows.iterrows(), ("baseline_hybrid", "tuned_hybrid")):
+    for (_, o), hyb in zip(open_rows.iterrows(), ("baseline_hybrid", "tuned_hybrid"), strict=True):
         a, b = point(o), point(sys_rows.loc[hyb])
         ax.plot([a[0], b[0]], [a[1], b[1]], color=INK_2, linestyle=":", linewidth=1.2, zorder=1)
         ax.scatter(*a, s=70, facecolor="white", edgecolor=blue, linewidth=2, zorder=3)

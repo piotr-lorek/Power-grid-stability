@@ -1,4 +1,6 @@
-"""CLI mirror of the notebook: ``python -m gridhybrid.run --stage data|eda|all``."""
+"""CLI mirror of the notebook: ``python -m gridhybrid.run --stage data|eda|...|all``.
+
+``--stage all`` also writes the report. ``--output-dir DIR`` keeps a rerun out of the frozen folders."""
 
 from __future__ import annotations
 
@@ -13,9 +15,11 @@ import torch
 
 from gridhybrid import data, eda, features, hybrid, metrics, plots, trace, train, tuning
 from gridhybrid.config import Config, load_config, set_seeds
+from gridhybrid.constants import FROZEN_HINT, UNCERTAIN
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
-from gridhybrid.expert.engine import UNCERTAIN, ExpertSystem
+from gridhybrid.expert.engine import ExpertSystem
+from gridhybrid.report import write_report
 
 
 @dataclass
@@ -145,7 +149,7 @@ def _save_mlp_outputs(cfg: Config, name: str, loss_file: str, res: train.TrainRe
 
 
 def run_baseline_stage(cfg: Config, result: DataStageResult) -> MLPStageResult:
-    """Train the lab MLP (frozen after M2) and write weights, settings, loss log, predictions.
+    """Train the course MLP (frozen once written) and write weights, settings, loss log, predictions.
 
     Only validation metrics are computed. Test predictions are written, not scored.
     """
@@ -168,7 +172,8 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     X, y, mask = _model_inputs(cfg, result.table)
     grid = tuning.run_grid(X[mask["train"]], y[mask["train"]], X[mask["val"]], y[mask["val"]], cfg)
 
-    # REQ-T2: trial 0 is the baseline configuration and must reproduce it (val macro-F1 exactly, weights within freeze_atol).
+    # Trial 0 is the baseline configuration and must reproduce it
+    # (val macro-F1 exactly, weights within freeze_atol).
     with open(cfg.paths.outputs_dir / "models" / "baseline_mlp.json", encoding="utf-8") as fh:
         baseline_f1 = json.load(fh)["val_metrics"]["macro_f1"]
     trial0 = grid.trials.iloc[0]
@@ -176,7 +181,7 @@ def run_tuning_stage(cfg: Config, result: DataStageResult) -> TuningStageResult:
     assert trial0["val_macro_f1"] == baseline_f1, "trial 0 does not reproduce the baseline val macro-F1"
     frozen = torch.load(cfg.paths.outputs_dir / "models" / "baseline_mlp.pt", weights_only=True)
     assert train.weights_match(frozen, grid.runs[0].model.state_dict(), cfg.mlp_freeze_atol), \
-        "trial 0 weights differ from the frozen baseline"
+        f"trial 0 weights differ from the frozen baseline. {FROZEN_HINT}"
 
     logs = cfg.paths.outputs_dir / "logs"
     (logs / "tuning").mkdir(parents=True, exist_ok=True)
@@ -210,7 +215,7 @@ class ExpertStageResult:
     support_train: pd.DataFrame
     support_val: pd.DataFrame
     predictions: dict[str, pd.DataFrame]
-    summaries: dict[str, dict]       # train and val only; test is not scored before M6
+    summaries: dict[str, dict]       # train and val only; test is not scored before the final evaluation
 
 
 def run_expert_stage(cfg: Config, result: DataStageResult) -> ExpertStageResult:
@@ -303,7 +308,7 @@ def posthoc_stab(cfg: Config, outputs: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
     stab is never an input; this only asks whether errors sit near the stability boundary.
     """
-    raw = pd.read_csv(cfg.paths.raw_csv)
+    raw = data.load_raw(cfg.paths.raw_csv, cfg)
     abs_stab = raw["stab"].abs()
     rows = []
     for name, label, col in metrics.SYSTEMS:
@@ -318,7 +323,7 @@ def posthoc_stab(cfg: Config, outputs: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def run_evaluation_stage(cfg: Config, result: DataStageResult) -> EvaluationResult:
-    """M6: score the five frozen systems on test (headline) and validation (supplementary)."""
+    """Score the five frozen systems on test (headline) and validation (supplementary)."""
     tables = cfg.paths.outputs_dir / "tables"
     test, val = load_system_outputs(cfg, "test"), load_system_outputs(cfg, "val")
     # Identical test cases for all five systems, and every test row present.
@@ -403,69 +408,106 @@ def cfg_tuned_lr(cfg: Config) -> float:
     return float(_tuned_settings(cfg)["learning_rate"])
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "all"], default="all")
-    parser.add_argument("--config", default=None)
-    args = parser.parse_args(argv)
-    cfg = load_config(args.config)
-
-    result = run_data_stage(cfg)
-    pd.set_option("display.width", 140)
+def _print_data(result: DataStageResult) -> None:
     print("Data manifest:", json.dumps({k: result.manifest[k] for k in
           ("sha256", "n_rows", "exact_duplicates", "permutation_key_duplicates")}))
     print("\nSplit counts:\n", result.split_counts.to_string(index=False))
-    if args.stage in ("eda", "all"):
-        eda_result = run_eda_stage(cfg, result)
-        print("\nDirection table (train):\n", eda_result.directions.round(4).to_string(index=False))
-        for agg, (rate, count) in eda_result.heatmaps.items():
-            print(f"\nUnstable rate, tau_c_{agg} (rows) x g_c_{agg} (cols), train:\n",
-                  rate.round(3).to_string())
-        plt.close("all")
-    if args.stage in ("baseline", "all"):
-        mlp_result = run_baseline_stage(cfg, result)
-        last = mlp_result.history.iloc[-1]
-        print(f"\nBaseline MLP: {int(last['epoch'])} epochs, final train BCE {last['train_loss']:.4f}, "
-              f"val BCE {last['val_loss']:.4f}")
-        print("Validation metrics:", {k: round(v, 4) for k, v in mlp_result.val_metrics.items()})
-    if args.stage in ("expert", "all"):
-        ex = run_expert_stage(cfg, result)
-        cols = ["rule", "if", "then", "support", "support_pct", "precision", "lift", "decision"]
-        print("\nRule support (train):\n", ex.support_train[cols].round(4).to_string(index=False))
-        print("\nRule support (val, transparency only):\n",
-              ex.support_val[cols[:-1]].round(4).to_string(index=False))
-        print("\nFrozen rule base:\n" + expert_rules.rules_to_markdown(ex.system.rules, cfg))
-        for s, summ in ex.summaries.items():
-            print(f"Expert {s}:", {k: round(v, 4) if isinstance(v, float) else v for k, v in summ.items()})
-    if args.stage in ("hybrid", "all"):
-        hy = run_hybrid_stage(cfg)
-        print("\nValidation sanity table (not the test results):\n",
-              hy.sanity_val.round(4).to_string(index=False))
-        print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
-    if args.stage in ("tuning", "all"):
-        tu = run_tuning_stage(cfg, result)
-        print("\nTuning trials (validation):\n", tu.grid.trials.drop(columns="runtime_s").round(4).to_string(index=False))
-        print(f"Trial 0 reproduces the baseline: val macro-F1 {tu.baseline_val_macro_f1:.4f}")
-        sel = tu.grid.trials.iloc[tu.grid.selected]
-        print(f"Selected trial {int(sel['trial'])}: width {int(sel['width'])}, lr {sel['lr']}, "
-              f"val macro-F1 {sel['val_macro_f1']:.4f}")
-        th = run_hybrid_stage(cfg, mlp_name="tuned_mlp", hybrid_name="tuned_hybrid")
-        print("\nValidation sanity table, tuned (not the test results):\n",
-              th.sanity_val.round(4).to_string(index=False))
-        print("\nTuned hybrid reasons (val):\n", th.reasons_val.to_string())
-    if args.stage in ("evaluate", "all"):
-        ev = run_evaluation_stage(cfg, result)
-        print("\n" + metrics.results_markdown(ev.results_test, "Table 1 - test set (headline)"))
-        print(metrics.results_markdown(ev.results_val, "Supplementary - validation set"))
-        print("Baseline -> tuned hybrid (test):\n", ev.delta.to_string(index=False))
-        print("\nOutcome transitions (rows baseline, columns tuned):\n", ev.transitions.to_string())
-        print("\nTransition counts:", ev.transition_counts)
-        print("\n" + ev.worked_cases)
-        print("Post-hoc, rules switched off:\n", run_rules_check(cfg).table[
-            ["split", "label", "decided", "accuracy_decided", "incorrect", "pos_missed", "false_alarms"]
-        ].round(4).to_string(index=False), "\n")
-        print("Post-hoc |stab| by outcome (test):\n", ev.posthoc_stab.round(4).to_string(index=False))
-        plt.close("all")
+
+
+def _print_eda(cfg: Config, result: DataStageResult) -> None:
+    eda_result = run_eda_stage(cfg, result)
+    print("\nDirection table (train):\n", eda_result.directions.round(4).to_string(index=False))
+    for agg, (rate, _count) in eda_result.heatmaps.items():
+        print(f"\nUnstable rate, tau_c_{agg} (rows) x g_c_{agg} (cols), train:\n", rate.round(3).to_string())
+    plt.close("all")
+
+
+def _print_baseline(cfg: Config, result: DataStageResult) -> None:
+    mlp_result = run_baseline_stage(cfg, result)
+    last = mlp_result.history.iloc[-1]
+    print(f"\nBaseline MLP: {int(last['epoch'])} epochs, final train BCE {last['train_loss']:.4f}, "
+          f"val BCE {last['val_loss']:.4f}")
+    print("Validation metrics:", {k: round(v, 4) for k, v in mlp_result.val_metrics.items()})
+
+
+def _print_expert(cfg: Config, result: DataStageResult) -> None:
+    ex = run_expert_stage(cfg, result)
+    cols = ["rule", "if", "then", "support", "support_pct", "precision", "lift", "decision"]
+    print("\nRule support (train):\n", ex.support_train[cols].round(4).to_string(index=False))
+    print("\nRule support (val, transparency only):\n", ex.support_val[cols[:-1]].round(4).to_string(index=False))
+    print("\nFrozen rule base:\n" + expert_rules.rules_to_markdown(ex.system.rules, cfg))
+    for s, summ in ex.summaries.items():
+        print(f"Expert {s}:", {k: round(v, 4) if isinstance(v, float) else v for k, v in summ.items()})
+
+
+def _print_hybrid(cfg: Config) -> None:
+    hy = run_hybrid_stage(cfg)
+    print("\nValidation sanity table (not the test results):\n", hy.sanity_val.round(4).to_string(index=False))
+    print("\nBaseline hybrid reasons (val):\n", hy.reasons_val.to_string())
+
+
+def _print_tuning(cfg: Config, result: DataStageResult) -> None:
+    tu = run_tuning_stage(cfg, result)
+    trials = tu.grid.trials.drop(columns="runtime_s").round(4)
+    print("\nTuning trials (validation):\n", trials.to_string(index=False))
+    print(f"Trial 0 reproduces the baseline: val macro-F1 {tu.baseline_val_macro_f1:.4f}")
+    sel = tu.grid.trials.iloc[tu.grid.selected]
+    print(f"Selected trial {int(sel['trial'])}: width {int(sel['width'])}, lr {sel['lr']}, "
+          f"val macro-F1 {sel['val_macro_f1']:.4f}")
+    th = run_hybrid_stage(cfg, mlp_name="tuned_mlp", hybrid_name="tuned_hybrid")
+    print("\nValidation sanity table, tuned (not the test results):\n",
+          th.sanity_val.round(4).to_string(index=False))
+    print("\nTuned hybrid reasons (val):\n", th.reasons_val.to_string())
+
+
+def _print_evaluation(cfg: Config, result: DataStageResult) -> None:
+    ev = run_evaluation_stage(cfg, result)
+    print("\n" + metrics.results_markdown(ev.results_test, "Table 1 - test set (headline)"))
+    print(metrics.results_markdown(ev.results_val, "Supplementary - validation set"))
+    print("Baseline -> tuned hybrid (test):\n", ev.delta.to_string(index=False))
+    print("\nOutcome transitions (rows baseline, columns tuned):\n", ev.transitions.to_string())
+    print("\nTransition counts:", ev.transition_counts)
+    print("\n" + ev.worked_cases)
+    print("Post-hoc, rules switched off:\n", run_rules_check(cfg).table[
+        ["split", "label", "decided", "accuracy_decided", "incorrect", "pos_missed", "false_alarms"]
+    ].round(4).to_string(index=False), "\n")
+    print("Post-hoc |stab| by outcome (test):\n", ev.posthoc_stab.round(4).to_string(index=False))
+    plt.close("all")
+
+
+def _print_report(cfg: Config) -> None:
+    print(f"\nReport written to {write_report(cfg)}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", default="all",
+                        choices=["data", "eda", "baseline", "expert", "hybrid", "tuning", "evaluate", "all"])
+    parser.add_argument("--config", default=None, help="YAML settings (default: configs/default.yaml)")
+    parser.add_argument("--output-dir", default=None,
+                        help="write processed data, outputs, figures and report here instead of the "
+                             "frozen default folders")
+    args = parser.parse_args(argv)
+    cfg = load_config(args.config, output_dir=args.output_dir)
+    stage = args.stage
+
+    result = run_data_stage(cfg)
+    pd.set_option("display.width", 140)
+    _print_data(result)
+    if stage in ("eda", "all"):
+        _print_eda(cfg, result)
+    if stage in ("baseline", "all"):
+        _print_baseline(cfg, result)
+    if stage in ("expert", "all"):
+        _print_expert(cfg, result)
+    if stage in ("hybrid", "all"):
+        _print_hybrid(cfg)
+    if stage in ("tuning", "all"):
+        _print_tuning(cfg, result)
+    if stage in ("evaluate", "all"):
+        _print_evaluation(cfg, result)
+    if stage == "all":
+        _print_report(cfg)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,17 @@
-"""M6 tests: identical cases, results table, baseline->tuned transitions, worked-case selection."""
+"""Evaluation tests: identical cases, results table, baseline->tuned transitions, worked-case selection."""
 
 import pandas as pd
 import pytest
 
 from gridhybrid.config import load_config
-from gridhybrid.metrics import (SYSTEMS, check_same_cases, delta_table, hybrid_transitions,
-                                results_markdown, results_table)
+from gridhybrid.metrics import (
+    SYSTEMS,
+    check_same_cases,
+    delta_table,
+    hybrid_transitions,
+    results_markdown,
+    results_table,
+)
 from gridhybrid.trace import select_case_a, select_case_b
 
 
@@ -67,7 +73,8 @@ def test_delta_table_changes():
     five = _five()
     d = delta_table(results_table(five)).set_index("metric")
     # baseline hybrid reviews 2 -> tuned 4
-    assert (d.loc["Reviews", "baseline_hybrid"], d.loc["Reviews", "tuned_hybrid"], d.loc["Reviews", "change"]) == (2, 4, 2)
+    assert (d.loc["Reviews", "baseline_hybrid"], d.loc["Reviews", "tuned_hybrid"],
+            d.loc["Reviews", "change"]) == (2, 4, 2)
 
 
 # --- Worked-case selection ---------------------------------------------------------

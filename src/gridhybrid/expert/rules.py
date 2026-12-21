@@ -1,4 +1,4 @@
-"""Production rules as data, training support table and acceptance (REQ-E2, M3).
+"""Production rules as data, training support table and acceptance.
 
 Acceptance (computed on train only, then frozen):
 keep a rule if precision >= min_precision and support >= min_support_frac of
@@ -15,8 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from gridhybrid.config import Config, RuleSpec
-
-CLASS_NAMES = {0: "stable", 1: "unstable"}
+from gridhybrid.constants import CLASS_NAMES, FROZEN_HINT
 
 
 @dataclass(frozen=True)
@@ -27,7 +26,7 @@ class Rule:
     description: str
 
     @classmethod
-    def from_spec(cls, spec: RuleSpec) -> "Rule":
+    def from_spec(cls, spec: RuleSpec) -> Rule:
         return cls(id=spec.id, conditions=tuple(spec.conditions), conclusion=spec.conclusion,
                    description=spec.description)
 
@@ -72,7 +71,7 @@ def select_rules(train_support: pd.DataFrame, rules: list[Rule], cfg: Config) ->
     table["accepted"] = enough & precise
     table["decision"] = [
         "accepted" if a else ("rejected: support" if not e else "rejected: precision")
-        for a, e in zip(table["accepted"], enough)
+        for a, e in zip(table["accepted"], enough, strict=True)
     ]
 
     for cls in (0, 1):
@@ -109,12 +108,12 @@ def rules_to_markdown(rules: list[Rule], cfg: Config | None = None) -> str:
 
 
 def save_rules(rules: list[Rule], path: str | Path) -> None:
-    """Write once; an existing file must hold the identical rule base (frozen after M3)."""
+    """Write once; an existing file must hold the identical rule base (frozen once written)."""
     path = Path(path)
     payload = [r.to_dict() for r in rules]
     if path.exists():
         if json.loads(path.read_text(encoding="utf-8")) != payload:
-            raise RuntimeError(f"{path} is frozen and differs from the newly selected rules")
+            raise RuntimeError(f"{path} is frozen and differs from the newly selected rules. {FROZEN_HINT}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

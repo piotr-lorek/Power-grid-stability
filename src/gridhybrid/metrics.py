@@ -9,16 +9,24 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 
 from gridhybrid.config import HybridConfig
+from gridhybrid.constants import REVIEW, UNCERTAIN
 from gridhybrid.hybrid import review_band_labels
 
 UNDEFINED = "undefined"
 
 
 def as_decision(value) -> int | None:
-    """0 / 1 for a decided case (int or its text), None for review / uncertain."""
+    """0 / 1 for a decided case (int or its text), None for review / uncertain.
+
+    Any other value raises ValueError, so a typo cannot silently count as a review.
+    """
     if isinstance(value, str):
         v = value.strip()
-        return int(v) if v in {"0", "1"} else None
+        if v in {"0", "1"}:
+            return int(v)
+        if v in {REVIEW, UNCERTAIN}:
+            return None
+        raise ValueError(f"invalid final label {value!r}")
     if value in (0, 1):
         return int(value)
     raise ValueError(f"invalid final label {value!r}")
@@ -70,7 +78,7 @@ def classification_metrics(y_true, y_pred) -> dict[str, float]:
             "macro_f1": float(f1_score(y_true, y_pred, average="macro", labels=[0, 1], zero_division=0))}
 
 
-# --- Final evaluation (M6): five systems on identical cases -------------------
+# --- Final evaluation: five systems on identical cases -------------------
 
 # (file name, table label, column holding the final 0 / 1 / review decision)
 SYSTEMS = (
@@ -80,7 +88,7 @@ SYSTEMS = (
     ("tuned_mlp", "Tuned MLP", "y_pred"),
     ("tuned_hybrid", "Tuned hybrid", "final_label"),
 )
-OUTCOMES = ("correct", "incorrect", "review")
+OUTCOMES = ("correct", "incorrect", REVIEW)
 
 
 def check_same_cases(outputs: dict[str, pd.DataFrame]) -> None:
@@ -110,7 +118,7 @@ def _fmt_rate(v, pct: bool = False) -> str:
 
 
 def results_markdown(table: pd.DataFrame, title: str) -> str:
-    """The course table (first six columns) plus the project additions (REQ-P7)."""
+    """The standard table (first six columns) plus the positive breakdown and false alarms."""
     header = ("| System | Decided / total | Coverage | Acc. decided | Recall* | Reviews "
               "| Unstable reviewed | Unstable missed | False alarms |")
     lines = [f"**{title}**", "", header, "|" + "---|" * 9]
@@ -127,14 +135,14 @@ def results_markdown(table: pd.DataFrame, title: str) -> str:
 def outcomes(y_true, final_label) -> pd.Series:
     """Per case: correct / incorrect / review."""
     out = []
-    for y, f in zip(np.asarray(y_true).astype(int), final_label):
+    for y, f in zip(np.asarray(y_true).astype(int), final_label, strict=True):
         d = as_decision(f)
-        out.append("review" if d is None else ("correct" if d == y else "incorrect"))
+        out.append(REVIEW if d is None else ("correct" if d == y else "incorrect"))
     return pd.Series(out)
 
 
 def hybrid_transitions(base: pd.DataFrame, tuned: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Case-by-case baseline -> tuned hybrid comparison (REQ-T5).
+    """Case-by-case baseline -> tuned hybrid comparison.
 
     Returns the 3x3 outcome matrix (rows = baseline, columns = tuned) and named counts.
     """
@@ -144,7 +152,7 @@ def hybrid_transitions(base: pd.DataFrame, tuned: pd.DataFrame) -> tuple[pd.Data
     ob, ot = outcomes(b["y_true"], b["final_label"]), outcomes(t["y_true"], t["final_label"])
     matrix = pd.crosstab(pd.Categorical(ob, OUTCOMES), pd.Categorical(ot, OUTCOMES), dropna=False)
     matrix.index.name, matrix.columns.name = "baseline", "tuned"
-    reviewed_b, reviewed_t = ob == "review", ot == "review"
+    reviewed_b, reviewed_t = ob == REVIEW, ot == REVIEW
     counts = {
         "review_to_accept": int((reviewed_b & ~reviewed_t).sum()),
         "review_to_accept_correct": int((reviewed_b & (ot == "correct")).sum()),

@@ -7,6 +7,15 @@ paths:
   raw_csv: data/raw/Data_for_UCI_named.csv
   processed_dir: data/processed
   outputs_dir: outputs
+  report_dir: report
+
+# --- Dataset download (python -m gridhybrid.download) -----------------------
+download:
+  url: https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip
+  member: Data_for_UCI_named.csv    # the only file taken from the zip
+  sha256: 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83
+  timeout_s: 60
+  max_bytes: 50000000               # refuse larger zips and members
 
 # --- Data -------------------------------------------------------------------
 data:
@@ -45,19 +54,17 @@ plots:
   dpi: 200
   figures_dir: outputs/figures
 
-# --- MLP: exactly the lab5 set-up ------------------------------------------
+# --- MLP: the course set-up ------------------------------------------
+# Fixed in code, not configurable: Linear -> ReLU -> Linear -> sigmoid, nn.BCELoss,
+# Adam (lr and betas below), full-batch training. See src/gridhybrid/mlp.py and train.py.
 mlp:
   baseline:
     hidden_width: 16
-    activation: relu
-    output: sigmoid
-    loss: bce                       # nn.BCELoss on sigmoid outputs, as in the lab
-    optimizer: adam
     learning_rate: 0.001
     betas: [0.9, 0.999]
     epochs: 200                     # fixed, full run
-    batch_size: null                # null = full batch (one step per epoch), as in the lab
-    early_stopping: false           # lab has none
+    batch_size: null                # null = full batch (one step per epoch), as in the course set-up
+    early_stopping: false           # none, by design
     class_threshold: 0.50           # predict 1 if p >= 0.50
   # Freeze guard: a retrain matches the frozen weights if every weight is
   # within this absolute tolerance. Other CPUs differ by float32 rounding noise
@@ -65,14 +72,12 @@ mlp:
   freeze_atol: 1.0e-4
 
 # --- Tuning -----------------------------------------------------------------
-# Full-batch lab training has no batch size, so the grid is width x lr
-# (4 trials). No batch-size axis, so every trial stays identical to the lab.
+# Full-batch training has no batch size, so the grid is width x lr
+# (4 trials). No batch-size axis, so every trial stays identical to the course set-up.
 tuning:
-  method: grid
   hidden_widths: [16, 32]
   learning_rates: [0.001, 0.01]
   batch_sizes: [null]               # null = full batch
-  loop_order: [hidden_width, learning_rate, batch_size]
   selection_metric: val_macro_f1
   selection_threshold: 0.50
   tie_round_decimals: 4
@@ -104,7 +109,7 @@ expert:
     - {id: R3, if: [CONSUMERS_FAST, PRODUCER_FAST],         then: 0, description: "fast consumers and fast producer -> stable"}
     - {id: R4, if: [CONSUMERS_SLOW, PRODUCER_SLOW],         then: 1, description: "slow consumers and slow producer -> unstable"}
 
-# --- Hybrid policy: fixed by the course, never tuned -------------------------
+# --- Hybrid policy: fixed, never tuned -------------------------
 hybrid:
   mlp_class_threshold: 0.50         # p >= 0.50 -> class 1
   confident_high: 0.80              # p >= 0.80 -> confident (inclusive)

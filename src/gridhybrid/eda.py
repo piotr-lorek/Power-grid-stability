@@ -1,4 +1,4 @@
-"""Training-only EDA statistics used to test effect directions (REQ-P6).
+"""Training-only EDA statistics used to test effect directions.
 
 Bands: LOW <= q(1/3), HIGH >= q(2/3), MID strictly in between,
 with quantiles computed on the rows passed in (always the training rows).

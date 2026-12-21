@@ -24,6 +24,16 @@ class PathsConfig:
     raw_csv: Path
     processed_dir: Path
     outputs_dir: Path
+    report_dir: Path
+
+
+@dataclass(frozen=True)
+class DownloadConfig:
+    url: str
+    member: str
+    sha256: str
+    timeout_s: float
+    max_bytes: int
 
 
 @dataclass(frozen=True)
@@ -78,25 +88,19 @@ class PlotsConfig:
 @dataclass(frozen=True)
 class MLPConfig:
     hidden_width: int
-    activation: str
-    output: str
-    loss: str
-    optimizer: str
     learning_rate: float
     betas: tuple[float, float]
     epochs: int
-    batch_size: int | None  # None = full batch (lab set-up)
+    batch_size: int | None  # None = full batch
     early_stopping: bool
     class_threshold: float
 
 
 @dataclass(frozen=True)
 class TuningConfig:
-    method: str
     hidden_widths: tuple[int, ...]
     learning_rates: tuple[float, ...]
     batch_sizes: tuple[int | None, ...]
-    loop_order: tuple[str, ...]
     selection_metric: str
     selection_threshold: float
     tie_round_decimals: int
@@ -149,6 +153,7 @@ class HybridConfig:
 class Config:
     seed: int
     paths: PathsConfig
+    download: DownloadConfig
     data: DataConfig
     split: SplitConfig
     features: FeaturesConfig
@@ -170,13 +175,27 @@ def _tuple(values: Any) -> tuple:
     return tuple(values)
 
 
-def _build(raw: dict[str, Any], root: Path) -> Config:
+def _build(raw: dict[str, Any], root: Path, output_dir: Path | None = None) -> Config:
     p = raw["paths"]
-    paths = PathsConfig(
-        raw_csv=root / p["raw_csv"],
-        processed_dir=root / p["processed_dir"],
-        outputs_dir=root / p["outputs_dir"],
-    )
+    if output_dir is None:
+        paths = PathsConfig(
+            raw_csv=root / p["raw_csv"],
+            processed_dir=root / p["processed_dir"],
+            outputs_dir=root / p["outputs_dir"],
+            report_dir=root / p["report_dir"],
+        )
+        figures_dir = root / raw["plots"]["figures_dir"]
+    else:
+        paths = PathsConfig(
+            raw_csv=root / p["raw_csv"],
+            processed_dir=output_dir / "processed",
+            outputs_dir=output_dir / "outputs",
+            report_dir=output_dir / "report",
+        )
+        figures_dir = paths.outputs_dir / "figures"
+    dl = raw["download"]
+    download = DownloadConfig(url=dl["url"], member=dl["member"], sha256=dl["sha256"].lower(),
+                              timeout_s=float(dl["timeout_s"]), max_bytes=int(dl["max_bytes"]))
     d = raw["data"]
     data = DataConfig(
         expected_n_rows=int(d["expected_n_rows"]),
@@ -208,15 +227,11 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
     )
     plots = PlotsConfig(
         dpi=int(raw["plots"]["dpi"]),
-        figures_dir=root / raw["plots"]["figures_dir"],
+        figures_dir=figures_dir,
     )
     m = raw["mlp"]["baseline"]
     mlp = MLPConfig(
         hidden_width=int(m["hidden_width"]),
-        activation=m["activation"],
-        output=m["output"],
-        loss=m["loss"],
-        optimizer=m["optimizer"],
         learning_rate=float(m["learning_rate"]),
         betas=(float(m["betas"][0]), float(m["betas"][1])),
         epochs=int(m["epochs"]),
@@ -226,11 +241,9 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
     )
     t = raw["tuning"]
     tuning = TuningConfig(
-        method=t["method"],
         hidden_widths=tuple(int(w) for w in t["hidden_widths"]),
         learning_rates=tuple(float(lr) for lr in t["learning_rates"]),
         batch_sizes=tuple(None if b is None else int(b) for b in t["batch_sizes"]),
-        loop_order=_tuple(t["loop_order"]),
         selection_metric=t["selection_metric"],
         selection_threshold=float(t["selection_threshold"]),
         tie_round_decimals=int(t["tie_round_decimals"]),
@@ -262,6 +275,7 @@ def _build(raw: dict[str, Any], root: Path) -> Config:
     return Config(
         seed=int(raw["seed"]),
         paths=paths,
+        download=download,
         data=data,
         split=split,
         features=features,
@@ -305,18 +319,35 @@ def _validate(cfg: Config) -> None:
             raise ValueError(f"unknown aggregate {f.agg!r} for {f.name}")
 
 
-def load_config(path: str | Path | None = None) -> Config:
-    """Read the YAML config, resolve paths against the project root and validate."""
+def _project_root(config_path: Path) -> Path:
+    """Folder that relative paths in the YAML refer to.
+
+    A config inside a ``configs/`` folder uses that folder's parent. A copy kept anywhere
+    else (for example ``--config my_run.yaml``) uses this repository, so the raw CSV and the
+    default folders are still found.
+    """
+    parent = config_path.resolve().parent
+    return parent.parent if parent.name == "configs" else PROJECT_ROOT
+
+
+def load_config(path: str | Path | None = None, output_dir: str | Path | None = None) -> Config:
+    """Read the YAML config, resolve paths against the project root and validate.
+
+    With ``output_dir``, processed data, outputs, figures and the report all go under that
+    folder (``processed/``, ``outputs/``, ``outputs/figures/``, ``report/``). The raw CSV stays
+    where the YAML says. A relative ``output_dir`` is taken from the current directory.
+    """
     path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
     with open(path, encoding="utf-8") as fh:
         raw = yaml.safe_load(fh)
-    cfg = _build(raw, root=path.resolve().parent.parent)
+    out = None if output_dir is None else Path(output_dir).expanduser().resolve()
+    cfg = _build(raw, root=_project_root(path), output_dir=out)
     _validate(cfg)
     return cfg
 
 
 def set_seeds(seed: int) -> None:
-    """Seed every random source, as the lab's ``set_seed`` does."""
+    """Seed every random source, as the course training set-up does."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)

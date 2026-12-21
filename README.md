@@ -1,111 +1,96 @@
-# Grid stability: MLP + expert system hybrid
+# Grid stability: MLP + expert-rule hybrid
 
-Individual project **11 of 15** for *Introduction to Artificial Intelligence*
-(AGH Kraków, Faculty of Physics & Applied Computer Science, Rohit Salgotra).
+Classify a simulated four-node smart grid running Decentral Smart Grid Control (DSGC) as **unstable** (class 1) or
+stable (class 0), and compare four ways of doing it on the same held-out cases:
 
-We predict whether a simulated four-node smart grid running Decentral Smart
-Grid Control (DSGC) is **linearly unstable** (class 1) or stable (class 0). Then
-we compare four AI approaches on the same held-out cases:
+1. **Baseline MLP:** a one-hidden-layer perceptron returning P(unstable).
+2. **Expert system:** IF-THEN rules over named physical facts, returning `0`, `1` or `uncertain` and the IDs of the
+   rules that fired.
+3. **Hybrid:** MLP and rules combined with a fixed policy that either accepts a label or sends the case to review.
+4. **Tuned MLP and its hybrid:** a grid search on validation data, then the tuned MLP alone and inside the same
+   hybrid.
 
-1. **Baseline MLP**: the lab multilayer perceptron, returning P(unstable).
-2. **Expert system**: IF-THEN production rules over named physical facts,
-   returning `0`, `1` or `uncertain`, with the IDs of the rules that fired.
-3. **Hybrid**: MLP + rules combined with the fixed lab decision policy
-   (accept / send to review).
-4. **Tuning**: grid search over the MLP on validation data, then the tuned MLP
-   alone and inside the *same* hybrid.
+The question: what changes in coverage, accuracy on decided cases, recall of unstable grids and number of reviews
+when a learned model is combined with physically motivated rules? Built for the course *Introduction to Artificial
+Intelligence* at AGH Kraków.
 
-**Research question:** What changes in coverage, accuracy on decided cases,
-recall of unstable grids and number of reviews when we combine a learned model
-with physically motivated rules? Does tuning the MLP change how often the
-hybrid needs a human?
+## Results
+
+Test set, 2,000 grids (1,276 unstable). Recall\* counts unstable grids accepted as unstable, with reviewed ones kept
+in the denominator.
+
+| System | Decided / total | Coverage | Acc. decided | Recall* | Reviews | Unstable missed | False alarms |
+|---|---|---|---|---|---|---|---|
+| Baseline MLP | 2000/2000 | 100.0% | 0.829 | 0.884 | 0 | 148 | 195 |
+| Expert system | 598/2000 | 29.9% | 0.885 | 0.263 | 1402 | 55 | 14 |
+| Baseline hybrid | 1111/2000 | 55.5% | 0.915 | 0.577 | 889 | 52 | 42 |
+| Tuned MLP | 2000/2000 | 100.0% | 0.948 | 0.952 | 0 | 61 | 44 |
+| Tuned hybrid | 1746/2000 | 87.3% | 0.977 | 0.871 | 254 | 26 | 14 |
+
+Two findings:
+
+- **Tuning matters most.** Raising the learning rate from 0.001 to 0.01 cuts the hybrid's reviews from 889 to 254
+  and its errors with them.
+- **The accuracy gain of the hybrid comes from abstaining, not from the rules.** The same MLP with the same review
+  band and no rules is more accurate on the cases it decides (0.984 vs 0.977 for the tuned model, 0.959 vs 0.915 for
+  the baseline). On validation the tuned systems are level. The rules add a readable reason for each decision and a
+  flag when they contradict the MLP. See the post-hoc table in [`report/report.md`](report/report.md).
 
 ## Dataset
 
-UCI *Electrical Grid Stability Simulated Data* (Arzamasov, 2018),
-DOI [10.24432/C5PG66](https://doi.org/10.24432/C5PG66), CC BY 4.0.
-It has 10,000 simulated grids, each with reaction times `tau1–tau4`, nominal
-powers `p1–p4` and price-elasticity coefficients `g1–g4`. See
-[`docs/DATASET.md`](docs/DATASET.md).
+UCI *Electrical Grid Stability Simulated Data* (Arzamasov, 2018), DOI
+[10.24432/C5PG66](https://doi.org/10.24432/C5PG66), licence CC BY 4.0. It has 10,000 simulated grids, each with
+reaction times `tau1–tau4`, nominal powers `p1–p4` and price-elasticity coefficients `g1–g4`. See
+[`docs/DATASET.md`](docs/DATASET.md). The data are not committed; the download command below fetches them.
 
-## Repository layout
+## Setup and run
 
-The project lives in the folder `Power-grid-stability/`, inside the course repository
-`intro-to-ai/src/intro_to_ai/`. It is self-contained: the library is the
-`gridhybrid` package under its own `src/`, not part of `intro_to_ai`.
-
-```
-Power-grid-stability/
-├── AGENTS.md                 # rules for the coding agent (read first)
-├── CLAUDE.md                 # imports AGENTS.md for Claude Code
-├── README.md
-├── requirements.txt          # pinned to the shared intro-to-ai .venv
-├── pytest.ini                # puts src/ on the path for tests
-├── configs/default.yaml      # every seed, fraction, threshold and grid lives here
-├── data/
-│   ├── raw/                  # Data_for_UCI_named.csv (git-ignored)
-│   └── processed/            # split indices, fitted scaler, feature table
-├── src/gridhybrid/
-│   ├── config.py   data.py   features.py   eda.py   run.py
-│   ├── mlp.py      train.py  tuning.py
-│   ├── expert/     facts.py  rules.py  engine.py
-│   ├── hybrid.py   metrics.py  plots.py  trace.py   report.py
-├── notebooks/grid_stability_hybrid.ipynb   # the graded, runnable notebook
-├── outputs/
-│   ├── predictions/          # per-system, per-split CSVs
-│   ├── logs/                 # loss-by-epoch, tuning trials
-│   ├── models/               # frozen MLP weights, rules
-│   ├── tables/               # the five-row results table
-│   └── figures/              # loss curves, stacked bar
-├── report/report.md          # short report
-├── tests/
-└── docs/                     # specs: read these before coding
-```
-
-The MLP is the lab5 model (`intro_to_ai/lab5/main.ipynb`) reused unchanged.
-
-## Quickstart
-
-Python 3.12. The project uses the course repository's shared virtual
-environment (`intro-to-ai/.venv`, managed by `uv`).
+Python 3.12 or newer. Only editable installs are supported, because `configs/` and `data/` live in the repository.
 
 ```bash
-cd intro-to-ai/src/intro_to_ai/Power-grid-stability
-source ../../../.venv/bin/activate
-uv pip install -r requirements.txt     # or: pip install -r requirements.txt
-# download the zip from UCI (dataset 471) and put the CSV here:
-#   https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip
-#   -> data/raw/Data_for_UCI_named.csv
+git clone <repository-url> && cd <repository>
+pip install -e ".[dev,notebook]"       # drop the extras if you only want to run the pipeline
+python -m gridhybrid.download          # writes data/raw/Data_for_UCI_named.csv
 pytest -q
+gridhybrid --stage all                 # whole pipeline; also writes report/report.md
 jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb \
   --output grid_stability_hybrid.executed.ipynb
 ```
 
-## Results and report
+The pipeline and the notebook re-verify the frozen artefacts (split, scaler, rules, weights) instead of overwriting
+them. Use `gridhybrid --stage all --output-dir <dir>` to rerun without touching the published outputs. A PyTorch
+CPU build is enough; the full run takes about 10 s.
 
-- **Notebook:** `notebooks/grid_stability_hybrid.ipynb` runs every stage top to
-  bottom (about 10 s on CPU) and explains each result.
-- **Report:** `report/report.md` is generated from `outputs/` (no hand-typed
-  numbers). Table 1 is in `outputs/tables/results_test.md`, the figures are in
-  `outputs/figures/`.
-- **CLI mirror:** `python -m gridhybrid.run --stage all` (run with
-  `PYTHONPATH=src`).
+## Layout
 
-## Documentation map
+```
+├── configs/default.yaml      # every seed, fraction, threshold and grid value
+├── data/
+│   ├── raw/                  # Data_for_UCI_named.csv (git-ignored)
+│   └── processed/            # split indices, fitted scaler, feature table, fact thresholds
+├── src/gridhybrid/
+│   ├── config.py  data.py  features.py  eda.py  run.py  download.py
+│   ├── mlp.py  train.py  tuning.py
+│   ├── expert/               # facts.py  rules.py  engine.py
+│   ├── hybrid.py  metrics.py  plots.py  trace.py
+│   └── report/               # generates report/report.md from outputs/
+├── notebooks/grid_stability_hybrid.ipynb
+├── outputs/                  # predictions, logs, frozen models, tables, figures
+├── report/report.md          # generated report
+├── tests/
+└── docs/                     # DESIGN.md, DATASET.md
+```
 
-| File | What it fixes |
+## Documentation
+
+| File | Content |
 |---|---|
-| [`AGENTS.md`](AGENTS.md) | Working rules, invariants and commands for the coding agent |
-| [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md) | The assignment as numbered requirements (`REQ-xx`) |
-| [`docs/PLAN.md`](docs/PLAN.md) | Milestones, tasks and definition of done, with progress checkboxes |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Data and split, leakage guards, models, rules, hybrid policy, metrics, output formats |
 | [`docs/DATASET.md`](docs/DATASET.md) | Dataset card, physics background and leakage traps |
-| [`docs/DATA_PIPELINE.md`](docs/DATA_PIPELINE.md) | Row definition, label, split, preprocessing and derived features |
-| [`docs/MLP_AND_TUNING.md`](docs/MLP_AND_TUNING.md) | Baseline MLP spec, training protocol and grid search |
-| [`docs/EXPERT_SYSTEM.md`](docs/EXPERT_SYSTEM.md) | Facts, rules, working memory and conflict resolution |
-| [`docs/HYBRID_AND_EVALUATION.md`](docs/HYBRID_AND_EVALUATION.md) | Hybrid policy, metrics, results table, figures and worked cases |
-| [`docs/REPORT_OUTLINE.md`](docs/REPORT_OUTLINE.md) | Report skeleton mapped to the requirements |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decision log and open questions |
+| [`report/report.md`](report/report.md) | Generated report with all results |
+| [`AGENTS.md`](AGENTS.md) | Contributor guide |
 
-## Status
+## Licence and credit
 
-See the checkboxes in [`docs/PLAN.md`](docs/PLAN.md).
+Code: MIT, see [`LICENSE`](LICENSE). The dataset is by Vadim Arzamasov, CC BY 4.0, from the UCI Machine Learning
+Repository.

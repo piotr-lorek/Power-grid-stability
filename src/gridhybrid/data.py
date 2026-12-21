@@ -1,4 +1,4 @@
-"""Load, validate, label and split the UCI grid-stability table (M1).
+"""Load, validate, label and split the UCI grid-stability table.
 
 The label comes from `stabf`; `stab` (whose sign is the label) and `p1`
 (fully determined by p2+p3+p4) never reach a model or rule.
@@ -14,6 +14,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from gridhybrid.config import Config
+from gridhybrid.constants import FROZEN_HINT
 
 SPLITS = ("train", "val", "test")
 CONSUMERS = (2, 3, 4)
@@ -46,6 +47,9 @@ def validate_raw(df: pd.DataFrame, cfg: Config) -> None:
 
 def load_raw(path: str | Path, cfg: Config) -> pd.DataFrame:
     """Read the raw CSV, validate it and add ``row_id`` (original 0-based index)."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"dataset not found: {path}. Fetch it with: python -m gridhybrid.download")
     df = pd.read_csv(path)
     assert len(df) == cfg.data.expected_n_rows, f"expected {cfg.data.expected_n_rows} rows, got {len(df)}"
     validate_raw(df, cfg)
@@ -112,7 +116,7 @@ def make_split(row_id: pd.Series | np.ndarray, y: pd.Series | np.ndarray, cfg: C
         rid_rest, test_size=s.test / (s.val + s.test), stratify=strat_rest, random_state=cfg.seed
     )
     parts = [pd.DataFrame({"row_id": r, "split": name})
-             for r, name in zip((rid_train, rid_val, rid_test), SPLITS)]
+             for r, name in zip((rid_train, rid_val, rid_test), SPLITS, strict=True)]
     return pd.concat(parts).sort_values("row_id").reset_index(drop=True)
 
 
@@ -139,8 +143,7 @@ def save_split(split_df: pd.DataFrame, path: str | Path) -> None:
     if path.exists():
         existing = load_split(path)
         if not existing.equals(split_df):
-            raise RuntimeError(f"{path} exists and differs from the recomputed split; "
-                               "the split is frozen after M1 and must not change")
+            raise RuntimeError(f"{path} exists and differs from the recomputed split. {FROZEN_HINT}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     split_df.to_csv(path, index=False)
