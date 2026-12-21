@@ -10,12 +10,14 @@ baselines and IF-THEN expert rules, alone and in a hybrid that may send a case t
 
 ## Finding
 
-**Building the consumer symmetry into the network cuts errors by more than half.** The three consumers are
-interchangeable, so the answer must not change when they are reordered. A network that has this built in reaches
-97.4 % test accuracy against 94.3 % for the tuned MLP (a 55 % cut in errors), and it is ahead on all 10 splits.
-Training a plain MLP on reordered copies of the data gets almost as far (97.0 %; the symmetric net is ahead on 8 of 10
-splits), so the credit goes to using the symmetry, not to one architecture. **The rules add readability, not
-accuracy:** at equal coverage no hybrid beats its own model on average.
+**Compared with an equally trained plain MLP, using the consumer symmetry cuts errors by 43 %** (95.5 % to 97.4 % test
+accuracy, better on all 10 splits). The three consumers are interchangeable, so the answer must not change when they are
+reordered, and the symmetric network has this built in. Over the tuned course-protocol MLP (94.3 %) the full gain is
+3.1 points: about 1.2 come from better training and a larger network, and 1.9 from the symmetry. Training the plain MLP
+on reordered copies of the data gets close (97.0 %; the symmetric net is ahead on 8 of 10 splits), so the credit goes to
+using the symmetry, not to one architecture. **The rules add readability, not accuracy:** at equal coverage no hybrid
+beats its own model on average, and a rule gives a reason only where it fires (about 30 % of the cases for the original
+rules).
 
 ![Test accuracy per model](outputs/figures/bench_model_comparison.png)
 
@@ -33,6 +35,7 @@ on its test rows (2,000 grids). Mean ± sd over splits. Full tables:
 | Gradient boosting | 0.9404 ± 0.0053 | 0.9350 ± 0.0058 | 0.9878 ± 0.0017 | 48.2 ± 7.1 | 71.0 ± 7.2 |
 | Course MLP | 0.8153 ± 0.0113 | 0.7974 ± 0.0133 | 0.8899 ± 0.0077 | 164.8 ± 16.8 | 204.7 ± 23.2 |
 | Tuned MLP | 0.9434 ± 0.0080 | 0.9386 ± 0.0087 | 0.9881 ± 0.0026 | 53.3 ± 9.1 | 59.9 ± 10.6 |
+| Plain MLP, same training | 0.9551 ± 0.0061 | 0.9514 ± 0.0066 | 0.9922 ± 0.0020 | 44.4 ± 11.4 | 45.4 ± 7.8 |
 | MLP on reordered copies | 0.9700 ± 0.0050 | 0.9676 ± 0.0053 | 0.9966 ± 0.0009 | 31.9 ± 8.7 | 28.0 ± 7.3 |
 | Symmetric net | 0.9743 ± 0.0043 | 0.9722 ± 0.0046 | 0.9974 ± 0.0008 | 26.6 ± 11.1 | 24.8 ± 8.5 |
 
@@ -57,10 +60,11 @@ accurate on the cases it decides (0.984 vs 0.977 for the tuned model). Details i
 
 ![The four-node star grid](outputs/figures/grid_model.png)
 
-- **Models:** the course MLP (`Linear-ReLU-Linear-sigmoid`, full batch, 200 epochs), the tuned MLP, the symmetric net, an
-  MLP trained on reordered copies, logistic regression and gradient boosting.
+- **Models:** the course MLP (`Linear-ReLU-Linear-sigmoid`, full batch, 200 epochs), the tuned MLP, a plain MLP with the
+  symmetric net's training (the control), the symmetric net, the plain MLP trained on reordered copies, logistic
+  regression and gradient boosting.
 - **Rules:** facts from training terciles (slow or fast consumers, sensitive or insensitive consumers, slow or fast
-  producer) feed IF-THEN rules that answer `0`, `1` or `uncertain` and name the rule that fired. A second rule cuts
+  producer) feed IF-THEN rules that answer `0`, `1` or `uncertain` and name the rule that fired (where none fires, the hybrid accepts a confident MLP label without a rule-based reason). A second rule cuts
   the delay-gain sum of tau times gamma.
 - **Hybrid:** a fixed policy accepts a label when rules and MLP agree or when the rules are silent and the MLP is
   confident (probability at least 0.80 or at most 0.20), and sends everything else to review.
@@ -74,7 +78,7 @@ Design and reasons: [`docs/DESIGN.md`](docs/DESIGN.md).
 Python 3.12 or newer. Only editable installs are supported, because `configs/` and `data/` live in the repository.
 
 ```bash
-git clone <repository-url> && cd <repository>
+git clone https://github.com/piotr-lorek/Power-grid-stability.git && cd Power-grid-stability
 pip install -r requirements.txt        # pinned versions, see the note below
 pip install -e ".[dev,notebook]"       # drop the extras if you only want to run the pipeline
 python -m gridhybrid.download          # writes data/raw/Data_for_UCI_named.csv
@@ -109,7 +113,7 @@ jupyter nbconvert --to notebook --execute notebooks/grid_stability_hybrid.ipynb 
 │   ├── expert/               # facts, rules, engine
 │   ├── hybrid.py  metrics.py  benchmark.py  plots.py  benchmark_plots.py  trace.py
 │   └── report/               # generates report/report.md from outputs/
-├── notebooks/                # the two notebooks
+├── notebooks/                # the original study and the symmetry/benchmark analysis
 ├── outputs/                  # predictions, logs, frozen models, tables, figures, benchmark/
 ├── report/report.md          # generated report
 ├── tests/

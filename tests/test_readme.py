@@ -43,7 +43,12 @@ def test_readme_headline_numbers_match_the_benchmark(cfg):
     bench = extended.load_benchmark(cfg)
     assert f"{100 * bench.acc('symmetric_net'):.1f} %" in README
     assert f"{100 * bench.acc('tuned_mlp'):.1f} %" in README
-    assert f"{100 * bench.error_reduction:.0f} %" in README
+    assert f"{100 * bench.acc('plain_mlp'):.1f} %" in README
+    assert f"cuts errors by {100 * bench.symmetry_reduction:.0f} %" in README
+    assert f"{100 * bench.gain_total:.1f} points: about {100 * bench.gain_training:.1f} come" in README
+    assert f"and {100 * bench.gain_symmetry:.1f} from the symmetry" in README
+    assert "55 %" not in README
+    assert "for every accepted" not in README
 
 
 def test_readme_original_table_equals_results_test_md(cfg):

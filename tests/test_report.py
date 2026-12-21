@@ -72,15 +72,19 @@ def test_report_has_the_extended_section_and_its_numbers(cfg, bench):
     text = build_report(cfg)
     assert "## 7. Extended study" in text and "## 8. Conclusion" in text
     assert "0.9743 ± 0.0043" in text  # symmetric net accuracy, summary.csv rounded
-    assert f"cuts the test errors of the tuned MLP by {100 * bench.error_reduction:.0f} %" in text
+    assert f"cuts errors by {100 * bench.symmetry_reduction:.0f} %" in text
+    assert "55 %" not in text  # the old headline credited the whole gain over the tuned MLP to the symmetry
+    assert "readable reason, but only where a rule fires" in text
+    assert "for every accepted" not in text and "for each accepted" not in text
     assert "not a fully\nindependent confirmation" in text
 
 
-def test_error_reduction_is_computed_from_the_mean_accuracies(bench):
+def test_gain_split_is_computed_from_the_mean_accuracies(bench):
     row = bench.summary.set_index(["section", "subject", "metric"])["mean"]
-    sym, tuned = row["models", "symmetric_net", "accuracy"], row["models", "tuned_mlp", "accuracy"]
-    assert bench.error_reduction == pytest.approx((sym - tuned) / (1 - tuned))
-    assert 0.5 < bench.error_reduction < 0.6
+    sym, plain, tuned = (row["models", m, "accuracy"] for m in ("symmetric_net", "plain_mlp", "tuned_mlp"))
+    assert bench.symmetry_reduction == pytest.approx((sym - plain) / (1 - plain))
+    assert 0.4 < bench.symmetry_reduction < 0.5
+    assert bench.gain_training + bench.gain_symmetry == pytest.approx(bench.gain_total) == pytest.approx(sym - tuned)
 
 
 def test_missing_benchmark_leaves_the_section_out_with_a_note(cfg, monkeypatch):
@@ -102,6 +106,16 @@ def test_extended_claim_fails_with_a_clear_message(cfg, bench, monkeypatch):
     monkeypatch.setattr(extended, "load_benchmark", lambda _cfg: extended.Benchmark(s, []))
     with pytest.raises(ClaimCheckError, match="published configuration.*symmetric net.*all other outputs were"):
         build_report(cfg)
+
+
+def test_claim_fails_if_the_plain_mlp_is_not_between_tuned_and_symmetric(bench):
+    from gridhybrid.report import extended
+
+    s = bench.summary.copy()
+    mask = (s["section"] == "models") & (s["subject"] == "plain_mlp") & (s["metric"] == "accuracy")
+    s.loc[mask, "mean"] = 0.90  # below the tuned MLP
+    with pytest.raises(AssertionError, match="symmetric net > plain MLP > tuned MLP"):
+        extended.check_extended_claims(extended.Benchmark(s, []))
 
 
 def test_hybrid_claim_fails_if_a_hybrid_beats_its_model(bench):

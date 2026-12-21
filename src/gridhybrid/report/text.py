@@ -162,7 +162,7 @@ The hybrid policy is fixed and is never tuned. With `mlp_pred = 1` iff p ≥ {h.
 | uncertain | p ≥ {h.confident_high:.2f} or p ≤ {h.confident_low:.2f} | accept | `mlp_pred` | `expert_uncertain_mlp_confident` |
 | uncertain | {h.confident_low:.2f} < p < {h.confident_high:.2f} | review | review | `expert_uncertain_mlp_unsure` |
 
-Each case's final label or review decision and its reason are saved. The same function, rules and
+Each case's final label or review decision and its reason are saved (`fired_rules` is empty where no rule fires). The same function, rules and
 thresholds serve both hybrids."""
 
 
@@ -274,8 +274,8 @@ On the test set the MLP with a review band and no rules is more accurate on the 
 
 On validation the tuned systems are level ({f(vht['accuracy_decided'], 4)} for the hybrid, {f(vt['accuracy_decided'], 4)} without rules), and the baseline without rules is again more accurate ({f(vb['accuracy_decided'], 4)} vs {f(vhb['accuracy_decided'], 4)}). With one seed, small gaps may be chance.
 
-The rules do something else: they give a readable reason for every accepted decision, and they flag the cases
-where physical reasoning and the MLP disagree. That flag is not free. In {c.dis_mlp_right} of the tuned hybrid's
+The rules do something else: where a rule fires ({pct(r.loc['expert', 'coverage'])} of the test cases) they give a readable reason for the decision, and they flag the cases
+where physical reasoning and the MLP disagree. Where no rule fires, the hybrid accepts a confident MLP label with no rule-based reason. That flag is not free. In {c.dis_mlp_right} of the tuned hybrid's
 {c.dis_total} disagreements the MLP, not the rule, was right."""
 
 
@@ -302,7 +302,7 @@ and level on validation. The rules are not what makes the accepted decisions mor
 **What tuning achieves.** A better-trained MLP is more often confident, so reviews drop from {hb('reviews')} to
 {ht('reviews')}, and {a.trans['correct_to_incorrect']} cases turn from correct to incorrect. Tuning, not the rules, makes the hybrid usable.
 
-**What the rules add.** A readable reason for each accepted case, and a flag when the rules and the MLP
+**What the rules add.** A readable reason, but only where a rule fires (expert coverage {pct(r.loc['expert', 'coverage'])}; elsewhere the MLP label is accepted without one), and a flag when the rules and the MLP
 contradict each other. They do not improve accuracy. Their coverage is low (expert coverage
 {pct(r.loc['expert', 'coverage'])}) and they are themselves wrong sometimes: in {c.dis_mlp_right} of the tuned
 hybrid's {c.dis_total} disagreements the MLP was right.
@@ -327,7 +327,7 @@ The hybrids decide fewer cases than their MLPs, which decide all of them, but mo
 cases they decide they are more accurate than either part and label fewer unstable grids as stable than either part.
 That gain comes from abstaining, not from the rules: the same MLP with the same review band and no rules is more
 accurate on the test set ({f(plain['accuracy_decided'])} against {f(hybrid['accuracy_decided'])} for the tuned MLP). On validation
-the tuned systems are level. The rules' benefit is a readable reason for each accepted case and a flag when physical
+the tuned systems are level. The rules' benefit is a readable reason for the cases where a rule fires ({pct(r.loc['expert', 'coverage'])} of the test cases) and a flag when physical
 reasoning and the MLP disagree, and that flag points more often at a rule error than at an MLP error.
 
 The larger effect is training. With the under-trained baseline the hybrid must review
@@ -340,9 +340,9 @@ def appendix(a: Artefacts, c: Context) -> str:
     return f"""## Appendix: reproduction
 
 - Code: library `src/gridhybrid/`, settings `configs/default.yaml`, frozen artefacts in `data/processed/` and
-  `outputs/models/`; notebook `notebooks/grid_stability_hybrid.ipynb`.
-- Run: `pip install -e ".[notebook]"`, `python -m gridhybrid.download`, then `gridhybrid --stage all` or execute
-  the notebook top to bottom. Seed {a.base['seed']}. Python {v['python']}, torch {v['torch']},
+  `outputs/models/`; notebooks `notebooks/grid_stability_hybrid.ipynb` and `notebooks/symmetry_and_rules.ipynb`.
+- Run: `pip install -r requirements.txt`, `pip install -e ".[notebook]"`, `python -m gridhybrid.download`, then `gridhybrid --stage all` or execute
+  the notebooks top to bottom. Seed {a.base['seed']}. Python {v['python']}, torch {v['torch']},
   numpy {v['numpy']}, pandas {v['pandas']}, scikit-learn {v['scikit-learn']}.
 - Each design decision is stated with its reason in the section where it applies. No rule, threshold or
   hyperparameter was changed after the test set was scored."""

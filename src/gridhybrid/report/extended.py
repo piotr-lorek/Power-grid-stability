@@ -14,12 +14,12 @@ from gridhybrid.config import Config
 from gridhybrid.report.fmt import md_table
 
 BENCH_COMMAND = "gridhybrid --stage benchmark"
-SYM, TUNED, AUG = "symmetric_net", "tuned_mlp", "augmented_mlp"
+SYM, TUNED, AUG, PLAIN = "symmetric_net", "tuned_mlp", "augmented_mlp", "plain_mlp"
 HYBRID_SUBJECTS = tuple(f"{m}/{r}: hybrid vs model alone at the same coverage"
                         for m in (TUNED, SYM) for r in ("original", "delay_gain"))
 MODEL_LABELS = {"logistic_regression": "Logistic regression", "hist_gradient_boosting": "Gradient boosting",
-                "course_mlp": "Course MLP", TUNED: "Tuned MLP", AUG: "MLP on reordered copies",
-                SYM: "Symmetric net"}
+                "course_mlp": "Course MLP", TUNED: "Tuned MLP", PLAIN: "Plain MLP, same training",
+                AUG: "MLP on reordered copies", SYM: "Symmetric net"}
 CLOSE = 0.01  # "almost as far" means within one accuracy point
 
 
@@ -43,9 +43,22 @@ class Benchmark:
         return int(self.row("models", SYM, "accuracy")["n"])
 
     @property
-    def error_reduction(self) -> float:
-        """Share of the tuned MLP's test errors that the symmetric net removes (from mean accuracies)."""
-        return 1 - (1 - self.acc(SYM)) / (1 - self.acc(TUNED))
+    def symmetry_reduction(self) -> float:
+        """Share of the plain MLP's test errors (same training) that the symmetric net removes."""
+        return 1 - (1 - self.acc(SYM)) / (1 - self.acc(PLAIN))
+
+    @property
+    def gain_total(self) -> float:
+        return self.acc(SYM) - self.acc(TUNED)
+
+    @property
+    def gain_training(self) -> float:
+        """Accuracy gained by better training and size alone (plain MLP over the tuned course-protocol MLP)."""
+        return self.acc(PLAIN) - self.acc(TUNED)
+
+    @property
+    def gain_symmetry(self) -> float:
+        return self.acc(SYM) - self.acc(PLAIN)
 
 
 def load_benchmark(cfg: Config) -> Benchmark | None:
@@ -56,11 +69,18 @@ def load_benchmark(cfg: Config) -> Benchmark | None:
     return Benchmark(pd.read_csv(path), figs)
 
 
+def _all_wins(b: Benchmark, subject: str) -> bool:
+    r = b.row("paired", subject, "accuracy")
+    return bool(r["wins"] == r["n"] and r["mean"] > 0)
+
+
 def check_extended_claims(b: Benchmark) -> None:
-    sym, tuned, aug = b.acc(SYM), b.acc(TUNED), b.acc(AUG)
-    paired = b.row("paired", f"{SYM} vs {TUNED}", "accuracy")
-    assert sym > tuned and paired["wins"] == paired["n"], "the symmetric net does not beat the tuned MLP on every split"
-    assert b.error_reduction > 0.5, "the symmetric net does not cut the tuned MLP's errors by more than half"
+    sym, plain, tuned, aug = b.acc(SYM), b.acc(PLAIN), b.acc(TUNED), b.acc(AUG)
+    assert sym > plain > tuned, "the accuracies are not ordered symmetric net > plain MLP > tuned MLP"
+    assert _all_wins(b, f"{SYM} vs {PLAIN}"), "the symmetric net does not beat the plain MLP on every split"
+    assert _all_wins(b, f"{PLAIN} vs {TUNED}"), "the plain MLP does not beat the tuned MLP on every split"
+    assert _all_wins(b, f"{SYM} vs {TUNED}"), "the symmetric net does not beat the tuned MLP on every split"
+    assert b.symmetry_reduction > 0.4, "using the symmetry does not cut the plain MLP's errors by about 40 %"
     assert 0 <= sym - aug < CLOSE, "the symmetric net is not slightly ahead of the MLP on reordered copies"
     for subject in HYBRID_SUBJECTS:
         assert b.row("paired", subject, "accuracy_decided")["mean"] < 0, f"a hybrid beats its model: {subject}"
@@ -83,11 +103,15 @@ def headline_table(b: Benchmark) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _pts(x: float) -> str:
+    return f"{100 * x:.1f}"
+
+
 def summary_paragraph(b: Benchmark) -> str:
     return (f"**Extended study.** After the course work the project was extended with a multi-seed benchmark "
-            f"(section 7). Building the consumers' symmetry into the network cuts the test errors of the tuned MLP "
-            f"by {100 * b.error_reduction:.0f} % (accuracy {100 * b.acc(SYM):.1f} % against "
-            f"{100 * b.acc(TUNED):.1f} %), on all {b.n_splits} splits.")
+            f"(section 7). Compared with an equally trained plain MLP, using the symmetry cuts errors by "
+            f"{100 * b.symmetry_reduction:.0f} % ({100 * b.acc(PLAIN):.1f} % to {100 * b.acc(SYM):.1f} % accuracy) "
+            f"on all {b.n_splits} splits.")
 
 
 def _abstention_table(b: Benchmark) -> pd.DataFrame:
@@ -111,9 +135,11 @@ def _fig(b: Benchmark, name: str, n: int, caption: str) -> str:
 
 def section(b: Benchmark, cfg: Config) -> str:
     seeds = cfg.benchmark.seeds
-    pa = b.row("paired", f"{SYM} vs {TUNED}", "accuracy")
+    ps = b.row("paired", f"{SYM} vs {PLAIN}", "accuracy")
+    pt = b.row("paired", f"{PLAIN} vs {TUNED}", "accuracy")
     pg = b.row("paired", f"{SYM} vs {AUG}", "accuracy")
     hyb = {s: b.row("paired", s, "accuracy_decided") for s in HYBRID_SUBJECTS}
+    orig_cov = 100 * float(b.row("abstention", "rules_only/original", "coverage")["mean"])
     hyb_range = (min(float(r["mean"]) for r in hyb.values()), max(float(r["mean"]) for r in hyb.values()))
     return f"""## 7. Extended study: symmetry, a physics-based rule and a multi-seed benchmark
 
@@ -122,17 +148,23 @@ treats the three consumers as interchangeable classify better? And do the rules 
 Every model below is refitted on {b.n_splits} new stratified 60/20/20 splits (seeds {seeds[0]} to {seeds[-1]}) and
 scored on each split's test rows; the published split (seed {cfg.seed}) is not used. Mean ± sd over splits.
 
-**Models.** The *symmetric net* passes each consumer (with the producer's values) through one shared sub-network
-and sums the results before a second network decides, so reordering the consumers cannot change its answer. The
-*MLP on reordered copies* is a plain network trained on all orderings of each training case. Logistic regression
-and gradient boosting are plain references. The *course MLP* and the *tuned MLP* use the settings of the original
-study. A second rule, the *delay-gain rule*, cuts the sum of τ·γ over the four nodes at training quantiles.
+**Models.** The *plain MLP* is a control: two layers of 64 units on the raw inputs, with the symmetric net's scaler
+and training, but no symmetry. The *symmetric net* passes each consumer (with the producer's values) through one
+shared sub-network and sums the results before a second network decides, so reordering the consumers cannot change
+its answer. The *MLP on reordered copies* is the plain MLP trained on all orderings of each training case. Logistic
+regression and gradient boosting are plain references. The *course MLP* and the *tuned MLP* use the settings of the
+original study. A second rule, the *delay-gain rule*, cuts the sum of τ·γ over the four nodes at training
+quantiles.
 
 {md_table(headline_table(b))}
 
-The symmetric net beats the tuned MLP in accuracy by {_ms(pa['mean'], pa['sd'])} on {int(pa['wins'])} of
-{int(pa['n'])} splits. The tuned MLP's errors fall by {100 * b.error_reduction:.0f} %. The MLP trained on reordered
-copies gets almost as far ({100 * b.acc(AUG):.1f} %), and the symmetric net is ahead on {int(pg['wins'])} of
+**Where the gain comes from.** The plain MLP is a control: the same size class, scaler and training as the symmetric
+net, with no symmetry. Compared with it, using the symmetry cuts errors by {100 * b.symmetry_reduction:.0f} %
+({100 * b.acc(PLAIN):.1f} % to {100 * b.acc(SYM):.1f} % accuracy; paired difference {_ms(ps['mean'], ps['sd'])}) on
+{int(ps['wins'])} of {int(ps['n'])} splits. Over the tuned course-protocol MLP ({100 * b.acc(TUNED):.1f} %) the full
+gain is {_pts(b.gain_total)} points: {_pts(b.gain_training)} come from better training and size
+(plain MLP over tuned MLP, {int(pt['wins'])} of {int(pt['n'])} splits) and {_pts(b.gain_symmetry)} from the symmetry. The MLP trained on
+reordered copies gets close ({100 * b.acc(AUG):.1f} %), and the symmetric net is ahead of it on {int(pg['wins'])} of
 {int(pg['n'])} splits. The credit goes to using the symmetry, not to one architecture.
 {_fig(b, 'bench_model_comparison.png', 4, 'Test accuracy per model, mean ± sd over splits (the axis starts at 78 %).')}
 **Rules and abstention.** The hybrid policy is applied to the tuned MLP and to the symmetric net, each with the
@@ -142,7 +174,8 @@ largest |p − 0.5|.
 {md_table(_abstention_table(b))}
 
 At equal coverage no hybrid beats its own model on average: the accuracy difference on decided cases is between
-{hyb_range[0]:.4f} and {hyb_range[1]:.4f}. The rules add readability, not accuracy, as in the original study.
+{hyb_range[0]:.4f} and {hyb_range[1]:.4f}. The rules add readability, not accuracy, as in the original study,
+and a reason only where a rule fires: the original rules decide {orig_cov:.0f} % of the cases.
 {_fig(b, 'bench_risk_coverage.png', 5, 'Accuracy on the most confident share of cases, with the four hybrids marked.')}
 **Limits.** The symmetric design and the tuned settings were chosen on the published split (seed {cfg.seed}). The
 {b.n_splits} benchmark splits redraw the same 10,000 rows, so they are not independent of each other and not a fully
@@ -160,10 +193,12 @@ def limitation_sentence(b: Benchmark | None) -> str:
 
 
 def conclusion_paragraph(b: Benchmark) -> str:
-    return (f"\n\n**Extended study.** Across {b.n_splits} new splits the symmetric net reaches "
-            f"{100 * b.acc(SYM):.1f} % accuracy against {100 * b.acc(TUNED):.1f} % for the tuned MLP, "
-            f"a {100 * b.error_reduction:.0f} % cut in errors. Training on reordered copies gets almost "
-            f"as far ({100 * b.acc(AUG):.1f} %). The rules still add readability, not accuracy.")
+    return (f"\n\n**Extended study.** Across {b.n_splits} new splits, using the symmetry cuts the errors of an equally "
+            f"trained plain MLP by {100 * b.symmetry_reduction:.0f} % ({100 * b.acc(PLAIN):.1f} % to "
+            f"{100 * b.acc(SYM):.1f} % accuracy). Over the tuned course-protocol MLP ({100 * b.acc(TUNED):.1f} %) the "
+            f"gain is {_pts(b.gain_total)} points, {_pts(b.gain_training)} from better training and size and "
+            f"{_pts(b.gain_symmetry)} from the symmetry. Training on reordered copies gets close "
+            f"({100 * b.acc(AUG):.1f} %). The rules still add readability, not accuracy, and only where one fires.")
 
 
 def missing_note() -> str:
