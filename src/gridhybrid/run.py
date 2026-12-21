@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import sys
 from dataclasses import dataclass
 
 import matplotlib.pyplot as plt
@@ -21,7 +22,7 @@ from gridhybrid.constants import FROZEN_HINT, UNCERTAIN
 from gridhybrid.expert import facts as expert_facts
 from gridhybrid.expert import rules as expert_rules
 from gridhybrid.expert.engine import ExpertSystem
-from gridhybrid.report import write_report
+from gridhybrid.report import ClaimCheckError, write_report
 
 
 @dataclass
@@ -477,8 +478,16 @@ def _print_evaluation(cfg: Config, result: DataStageResult) -> None:
     plt.close("all")
 
 
-def _print_report(cfg: Config) -> None:
-    print(f"\nReport written to {write_report(cfg)}")
+def _print_report(cfg: Config, default_folder: bool = True) -> None:
+    """Write the report. A failed claim check is an error for the default folder and a warning otherwise."""
+    try:
+        path = write_report(cfg)
+    except ClaimCheckError as err:
+        if default_folder:
+            raise SystemExit(f"error: {err}") from None
+        print(f"\nwarning: {err}", file=sys.stderr)
+        return
+    print(f"\nReport written to {path}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -521,7 +530,7 @@ def main(argv: list[str] | None = None) -> None:
         paths = benchmark_plots.draw_all(cfg, train)
         print(f"\nBenchmark figures written: {', '.join(p.name for p in paths)}")
     if stage == "all":
-        _print_report(cfg)
+        _print_report(cfg, default_folder=args.output_dir is None)
 
 
 if __name__ == "__main__":
