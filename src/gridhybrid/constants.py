@@ -8,4 +8,6 @@ REVIEW = "review"          # hybrid final label for a case passed to a human
 
 # Appended to every "frozen file differs" error.
 FROZEN_HINT = ("Frozen results are never overwritten. To run with other settings, use "
-               "--output-dir DIR (a fresh folder) or delete the frozen files on purpose.")
+               "--output-dir DIR (a fresh folder) or delete the frozen files on purpose. "
+               "Library versions other than those in requirements.txt can also cause this, "
+               "because they retrain different weights.")
